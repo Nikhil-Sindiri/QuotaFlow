@@ -1,6 +1,7 @@
 package com.quotaflow.app.data;
 
 import android.content.Context;
+import com.quotaflow.core.BackupData;
 import com.quotaflow.core.BudgetItem;
 import com.quotaflow.core.Expense;
 import com.quotaflow.core.MonthSummary;
@@ -10,7 +11,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Blocking API: call every method from a background thread (Room rejects main-thread queries).
@@ -53,6 +56,14 @@ public class BudgetRepository {
         return QuotaCalculator.summarize(incomeFor(month), items, expenses, today);
     }
 
+    public List<BudgetItem> loadItems() {
+        List<BudgetItem> items = new ArrayList<>();
+        for (BudgetItemEntity e : db.budgetItemDao().getAll()) {
+            items.add(e.toCore());
+        }
+        return items;
+    }
+
     public List<ExpenseEntity> expenseEntities(YearMonth month) {
         return db.expenseDao().inRange(month.atDay(1), month.plusMonths(1).atDay(1));
     }
@@ -88,5 +99,47 @@ public class BudgetRepository {
 
     public void setDefaultIncome(BigDecimal incomeInr) {
         db.settingsDao().upsertSettings(AppSettingsEntity.create(incomeInr));
+    }
+
+    public BackupData exportBackup() {
+        List<BackupData.BackupExpense> expenses = new ArrayList<>();
+        Map<String, BigDecimal> months = new LinkedHashMap<>();
+        List<BudgetItem> items = new ArrayList<>();
+        BigDecimal[] defaultIncome = new BigDecimal[1];
+        db.runInTransaction(() -> {
+            items.addAll(loadItems());
+            for (ExpenseEntity e : db.expenseDao().getAll()) {
+                expenses.add(new BackupData.BackupExpense(e.itemId, e.date, e.amountInr, e.note));
+            }
+            for (MonthIncomeEntity m : db.settingsDao().getAllMonthIncomes()) {
+                months.put(m.yearMonth, m.incomeInr);
+            }
+            AppSettingsEntity settings = db.settingsDao().getSettings();
+            defaultIncome[0] = settings != null
+                    ? settings.defaultIncomeInr : SeedData.DEFAULT_MONTHLY_INCOME_INR;
+        });
+        return new BackupData(defaultIncome[0], months, items, expenses);
+    }
+
+    /** Replaces all existing data with the backup, atomically. */
+    public void importBackup(BackupData data) {
+        db.runInTransaction(() -> {
+            db.budgetItemDao().deleteAll();
+            db.settingsDao().deleteAllMonthIncomes();
+            List<BudgetItemEntity> items = new ArrayList<>();
+            for (int i = 0; i < data.items().size(); i++) {
+                items.add(BudgetItemEntity.from(data.items().get(i), i));
+            }
+            db.budgetItemDao().upsertAll(items);
+            for (Map.Entry<String, BigDecimal> m : data.monthIncomes().entrySet()) {
+                db.settingsDao().upsertMonthIncome(MonthIncomeEntity.create(m.getKey(), m.getValue()));
+            }
+            db.settingsDao().upsertSettings(AppSettingsEntity.create(data.defaultIncomeInr()));
+            List<ExpenseEntity> expenses = new ArrayList<>();
+            for (BackupData.BackupExpense e : data.expenses()) {
+                expenses.add(ExpenseEntity.create(e.itemId(), e.date(), e.amountInr(), e.note()));
+            }
+            db.expenseDao().insertAll(expenses);
+        });
     }
 }

@@ -4,6 +4,7 @@ import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
+import java.util.List;
 
 @Dao
 public interface SettingsDao {
@@ -15,6 +16,12 @@ public interface SettingsDao {
 
     @Query("DELETE FROM month_income WHERE yearMonth = :yearMonth")
     void clearMonthIncome(String yearMonth);
+
+    @Query("SELECT * FROM month_income")
+    List<MonthIncomeEntity> getAllMonthIncomes();
+
+    @Query("DELETE FROM month_income")
+    void deleteAllMonthIncomes();
 
     @Query("SELECT * FROM app_settings WHERE id = 1")
     AppSettingsEntity getSettings();

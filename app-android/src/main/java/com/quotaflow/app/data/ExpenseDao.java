@@ -11,6 +11,15 @@ public interface ExpenseDao {
     @Insert
     long insert(ExpenseEntity expense);
 
+    @Insert
+    void insertAll(List<ExpenseEntity> expenses);
+
+    @Query("SELECT * FROM expenses ORDER BY date, id")
+    List<ExpenseEntity> getAll();
+
+    @Query("DELETE FROM expenses")
+    void deleteAll();
+
     @Query("DELETE FROM expenses WHERE id = :id")
     void deleteById(long id);
 

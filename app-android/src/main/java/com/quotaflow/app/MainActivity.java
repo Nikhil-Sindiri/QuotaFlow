@@ -3,31 +3,284 @@ package com.quotaflow.app;
 import android.os.Bundle;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.widget.ArrayAdapter;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
+import android.widget.Toast;
+import android.content.Intent;
+import android.net.Uri;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.quotaflow.core.BackupCodec;
+import com.quotaflow.core.BackupFormatException;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import androidx.appcompat.app.AlertDialog;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 import com.quotaflow.app.data.BudgetRepository;
+import com.quotaflow.core.BudgetItem;
+import com.quotaflow.core.BudgetMode;
+import com.quotaflow.core.ItemQuota;
 import com.quotaflow.core.MonthSummary;
+import android.widget.EditText;
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private BudgetRepository repo;
+    private ItemAdapter adapter;
+    private MonthSummary current;
+    private TextView monthLabel;
+    private TextView daily;
+    private TextView todayLeft;
+    private TextView meta;
 
+    private final ActivityResultLauncher<String> exportLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"),
+                    uri -> {
+                        if (uri != null) {
+                            io.execute(() -> exportTo(uri));
+                        }
+                    });
+    private final ActivityResultLauncher<String[]> importLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(),
+                    uri -> {
+                        if (uri != null) {
+                            io.execute(() -> importFrom(uri));
+                        }
+                    });
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        TextView daily = findViewById(R.id.daily);
-        BudgetRepository repo = new BudgetRepository(getApplicationContext());
+        monthLabel = findViewById(R.id.monthLabel);
+        daily = findViewById(R.id.daily);
+        todayLeft = findViewById(R.id.todayLeft);
+        meta = findViewById(R.id.meta);
+        repo = new BudgetRepository(getApplicationContext());
+
+        adapter = new ItemAdapter((q, position) -> showEditItemDialog(q.item(), position));
+        RecyclerView list = findViewById(R.id.items);
+        list.setLayoutManager(new LinearLayoutManager(this));
+        list.setAdapter(adapter);
+        findViewById(R.id.addExpense).setOnClickListener(v -> showAddExpenseDialog());
+
         io.execute(() -> {
             repo.ensureSeeded();
-            MonthSummary s = repo.loadSummary(LocalDate.now());
-            runOnUiThread(() -> daily.setText("Daily quota: ₹" + s.dailyQuotaInr()));
+            reload();
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        io.execute(this::reload);
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
         io.shutdown();
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        getMenuInflater().inflate(R.menu.main_menu, menu);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int id = item.getItemId();
+        if (id == R.id.action_history) {
+            startActivity(new Intent(this, ExpensesActivity.class));
+        } else if (id == R.id.action_month_income) {
+            showIncomeDialog(true);
+        } else if (id == R.id.action_default_income) {
+            showIncomeDialog(false);
+        } else if (id == R.id.action_export) {
+            exportLauncher.launch("quotaflow-backup-" + LocalDate.now() + ".json");
+        } else if (id == R.id.action_import) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Import backup")
+                    .setMessage("This replaces ALL current data with the backup file.")
+                    .setPositiveButton("Choose file",
+                            (d, w) -> importLauncher.launch(new String[]{"application/json", "text/plain"}))
+                    .setNegativeButton("Cancel", null)
+                    .show();
+        } else {
+            return super.onOptionsItemSelected(item);
+        }
+        return true;
+    }
+
+    private void toast(String message) {
+        runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_LONG).show());
+    }
+
+    /** Runs on the io executor. */
+    private void exportTo(Uri uri) {
+        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+            if (out == null) {
+                throw new IOException("Cannot open destination");
+            }
+            out.write(BackupCodec.toJson(repo.exportBackup()).getBytes(StandardCharsets.UTF_8));
+            toast("Backup saved");
+        } catch (IOException e) {
+            toast("Export failed: " + e.getMessage());
+        }
+    }
+
+    /** Runs on the io executor. */
+    private void importFrom(Uri uri) {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) {
+                throw new IOException("Cannot open file");
+            }
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            int n;
+            while ((n = in.read(chunk)) != -1) {
+                buf.write(chunk, 0, n);
+            }
+            String json = buf.toString(StandardCharsets.UTF_8.name());
+            repo.importBackup(BackupCodec.fromJson(json));
+            toast("Backup restored");
+            reload();
+        } catch (BackupFormatException | IOException e) {
+            toast("Import failed: " + e.getMessage());
+        }
+    }
+
+    /** Must run on the io executor. */
+    private void reload() {
+        LocalDate today = LocalDate.now();
+        MonthSummary s = repo.loadSummary(today);
+        runOnUiThread(() -> render(today, s));
+    }
+
+    private void render(LocalDate today, MonthSummary s) {
+        current = s;
+        monthLabel.setText(YearMonth.from(today) + " · " + s.remainingDays() + " days left (incl. today)");
+        daily.setText("Daily quota " + UiUtil.money(s.dailyQuotaInr()));
+        todayLeft.setText("Left today " + UiUtil.money(s.todayLeftInr()));
+        meta.setText("Income " + UiUtil.money(s.incomeInr())
+                + " · unallocated " + UiUtil.money(s.unallocatedInr()));
+        adapter.submit(s.items());
+    }
+
+    private void runThenReload(Runnable work) {
+        io.execute(() -> {
+            work.run();
+            reload();
+        });
+    }
+
+    private void showAddExpenseDialog() {
+        if (current == null) {
+            return;
+        }
+        List<ItemQuota> items = current.items();
+        List<String> names = new ArrayList<>();
+        for (ItemQuota q : items) {
+            names.add(q.item().name());
+        }
+        Spinner spinner = new Spinner(this);
+        spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
+        EditText amount = UiUtil.decimalField(this, "Amount (₹)", null);
+        EditText note = new EditText(this);
+        note.setHint("Note (optional)");
+
+        LinearLayout box = form(spinner, amount, note);
+        new AlertDialog.Builder(this)
+                .setTitle("Add expense")
+                .setView(box)
+                .setPositiveButton("Add", (d, w) -> {
+                    BigDecimal value = UiUtil.parseAmount(amount.getText());
+                    if (value == null || value.signum() == 0) {
+                        Toast.makeText(this, "Enter a valid amount", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    String itemId = items.get(spinner.getSelectedItemPosition()).item().id();
+                    String text = note.getText().toString().trim();
+                    runThenReload(() -> repo.addExpense(itemId, LocalDate.now(), value,
+                            text.isEmpty() ? null : text));
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showEditItemDialog(BudgetItem item, int position) {
+        EditText quota = UiUtil.decimalField(this, "Monthly quota (₹)", item.monthlyQuotaInr().toPlainString());
+        CheckBox dynamic = new CheckBox(this);
+        dynamic.setText("Dynamic (divide remaining budget across remaining days)");
+        dynamic.setChecked(item.mode() == BudgetMode.DYNAMIC);
+
+        new AlertDialog.Builder(this)
+                .setTitle(item.name())
+                .setView(form(quota, dynamic))
+                .setPositiveButton("Save", (d, w) -> {
+                    BigDecimal value = UiUtil.parseAmount(quota.getText());
+                    if (value == null) {
+                        Toast.makeText(this, "Enter a valid quota", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    BudgetItem updated = item.withMonthlyQuota(value)
+                            .withMode(dynamic.isChecked() ? BudgetMode.DYNAMIC : BudgetMode.FIXED);
+                    runThenReload(() -> repo.updateItem(updated, position));
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showIncomeDialog(boolean forThisMonth) {
+        if (current == null) {
+            return;
+        }
+        EditText field = UiUtil.decimalField(this, "Income (₹)", current.incomeInr().toPlainString());
+        YearMonth month = YearMonth.now();
+        new AlertDialog.Builder(this)
+                .setTitle(forThisMonth ? "Income for " + month : "Default monthly income")
+                .setView(form(field))
+                .setPositiveButton("Save", (d, w) -> {
+                    BigDecimal value = UiUtil.parseAmount(field.getText());
+                    if (value == null) {
+                        Toast.makeText(this, "Enter a valid amount", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    runThenReload(() -> {
+                        if (forThisMonth) {
+                            repo.setMonthIncome(month, value);
+                        } else {
+                            repo.setDefaultIncome(value);
+                        }
+                    });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private LinearLayout form(android.view.View... children) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = UiUtil.dp(this, 20);
+        box.setPadding(pad, pad / 2, pad, 0);
+        for (android.view.View child : children) {
+            box.addView(child);
+        }
+        return box;
     }
 }

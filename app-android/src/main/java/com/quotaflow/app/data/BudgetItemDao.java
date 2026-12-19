@@ -19,4 +19,8 @@ public interface BudgetItemDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void upsertAll(List<BudgetItemEntity> items);
+
+    /** Cascades to all expenses. */
+    @Query("DELETE FROM budget_items")
+    void deleteAll();
 }
