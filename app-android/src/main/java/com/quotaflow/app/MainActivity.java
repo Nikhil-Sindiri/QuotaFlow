@@ -257,7 +257,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void render(YearMonth month, boolean past, MonthSummary s, Map<String, List<ExpenseEntity>> recent) {
         current = s;
-        monthLabel.setText(UiUtil.monthName(month));
+        monthLabel.setText("📅  " + UiUtil.monthName(month) + "  ▾");
         ((TextView) findViewById(R.id.monthSub)).setText(past
                 ? "Read-only · past month" : s.remainingDays() + " days left (incl. today)");
         findViewById(R.id.prevMonth).setVisibility(month.isAfter(earliestMonth) ? View.VISIBLE : View.INVISIBLE);
