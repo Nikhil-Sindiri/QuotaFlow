@@ -34,6 +34,7 @@ public final class StatsCalculator {
         Map<String, BigDecimal> perItem = new LinkedHashMap<>();
         Map<LocalDate, BigDecimal> perDay = new TreeMap<>();
         Map<LocalDate, BigDecimal> perDayDynamic = new TreeMap<>();
+        Map<LocalDate, Map<String, BigDecimal>> perDayItem = new TreeMap<>();
         Map<String, BigDecimal> previousPerItem = new LinkedHashMap<>();
 
         for (Expense e : expenses) {
@@ -51,6 +52,8 @@ public final class StatsCalculator {
             if (item != null && item.mode() == BudgetMode.DYNAMIC) {
                 dynamicSpent = dynamicSpent.add(e.amountInr());
                 perDayDynamic.merge(e.date(), e.amountInr(), BigDecimal::add);
+                perDayItem.computeIfAbsent(e.date(), k -> new LinkedHashMap<>())
+                        .merge(e.itemId(), e.amountInr(), BigDecimal::add);
             }
         }
 
@@ -78,7 +81,8 @@ public final class StatsCalculator {
         List<DaySpend> daily = new ArrayList<>();
         for (int day = 1; day <= today.getDayOfMonth(); day++) {
             LocalDate d = month.atDay(day);
-            daily.add(new DaySpend(d, perDayDynamic.getOrDefault(d, BigDecimal.ZERO)));
+            daily.add(new DaySpend(d, perDayDynamic.getOrDefault(d, BigDecimal.ZERO),
+                    perDayItem.getOrDefault(d, Map.of())));
         }
         BigDecimal dailyQuota = dynamicBudget.divide(BigDecimal.valueOf(month.lengthOfMonth()), 2, RoundingMode.HALF_EVEN);
 

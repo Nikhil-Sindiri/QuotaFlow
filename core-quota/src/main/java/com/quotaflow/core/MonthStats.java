@@ -40,6 +40,9 @@ public record MonthStats(
                                 int monthsPenalised) {
     }
 
-    public record DaySpend(LocalDate date, BigDecimal spentInr) {
+    public record DaySpend(LocalDate date, BigDecimal spentInr, java.util.Map<String, BigDecimal> byItem) {
+        public DaySpend(LocalDate date, BigDecimal spentInr) {
+            this(date, spentInr, java.util.Map.of());
+        }
     }
 }

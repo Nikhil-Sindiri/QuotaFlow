@@ -55,6 +55,22 @@ class StatsCalculatorTest {
     }
 
     @Test
+    void dailyDynamicSplitsEachDayByItemAndSumsToTheTotal() {
+        List<Expense> ex = List.of(
+                spend("a", "2025-04-02", "300"),
+                spend("a", "2025-04-02", "100"),
+                spend("b", "2025-04-02", "50"),
+                spend("rent", "2025-04-02", "5000"));
+        MonthStats s = StatsCalculator.compute(ITEMS, ex, LocalDate.parse("2025-04-03"));
+        MonthStats.DaySpend day = s.dailyDynamic().get(1);
+        assertEquals(bd("400"), day.byItem().get("a"));
+        assertEquals(bd("50"), day.byItem().get("b"));
+        assertFalse(day.byItem().containsKey("rent"));
+        assertEquals(day.spentInr(), day.byItem().values().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
+        assertTrue(s.dailyDynamic().get(0).byItem().isEmpty());
+    }
+
+    @Test
     void dailyDynamicCoversEveryDayAndIgnoresFixedItems() {
         List<Expense> ex = List.of(
                 spend("a", "2025-04-02", "300"),

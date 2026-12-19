@@ -111,7 +111,28 @@ public class StatsActivity extends AppCompatActivity {
         daily.addView(label(overWeeks == 0 ? "Within your weekly allowance so far."
                 : "Over your weekly allowance in " + overWeeks + " of " + weeks.size()
                         + (weeks.size() == 1 ? " week." : " weeks."), false));
-        daily.addView(new WeeklyChartView(this, weeks));
+        java.util.Set<String> used = new java.util.HashSet<>();
+        for (WeeklyChartView.Week w : weeks) {
+            used.addAll(w.byItem.keySet());
+        }
+        java.util.Map<String, Integer> colors = WeeklyChartView.assignColors(used);
+        daily.addView(new WeeklyChartView(this, weeks, colors));
+        android.text.SpannableStringBuilder legend = new android.text.SpannableStringBuilder();
+        for (ItemSpend is : s.byItem()) {
+            if (!used.contains(is.item().id())) {
+                continue;
+            }
+            int start = legend.length();
+            legend.append("● ");
+            legend.setSpan(new android.text.style.ForegroundColorSpan(colors.get(is.item().id())),
+                    start, legend.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            legend.append(is.item().name()).append("   ");
+        }
+        TextView key = label("", false);
+        key.setText(legend);
+        key.setTextSize(12);
+        key.setPadding(0, UiUtil.dp(this, 6), 0, 0);
+        daily.addView(key);
         TextView note = label("Dashed mark = allowance for that week (" + UiUtil.money(s.dailyQuotaInr()) + "/day)", false);
         note.setTextSize(11);
         daily.addView(note);

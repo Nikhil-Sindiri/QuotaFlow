@@ -19,8 +19,11 @@ class WeeklyChartView extends View {
         final int lastDay;
         final BigDecimal spent;
         final BigDecimal allowance;
+        final java.util.Map<String, BigDecimal> byItem;
 
-        Week(int firstDay, int lastDay, BigDecimal spent, BigDecimal allowance) {
+        Week(int firstDay, int lastDay, BigDecimal spent, BigDecimal allowance,
+                java.util.Map<String, BigDecimal> byItem) {
+            this.byItem = byItem;
             this.firstDay = firstDay;
             this.lastDay = lastDay;
             this.spent = spent;
@@ -38,27 +41,43 @@ class WeeklyChartView extends View {
         for (int first = 1; first <= days.size(); first += 7) {
             int last = Math.min(first + 6, daysInMonth);
             BigDecimal spent = BigDecimal.ZERO;
+            java.util.Map<String, BigDecimal> byItem = new java.util.LinkedHashMap<>();
             for (int d = first; d <= Math.min(last, days.size()); d++) {
                 spent = spent.add(days.get(d - 1).spentInr());
+                days.get(d - 1).byItem().forEach((k, v) -> byItem.merge(k, v, BigDecimal::add));
             }
-            weeks.add(new Week(first, last, spent, dailyQuota.multiply(BigDecimal.valueOf(last - first + 1))));
+            weeks.add(new Week(first, last, spent, dailyQuota.multiply(BigDecimal.valueOf(last - first + 1)), byItem));
         }
         return weeks;
     }
 
+    private static final int[] PALETTE = {
+            0xFF2E7D32, 0xFF1565C0, 0xFFEF6C00, 0xFF6A1B9A, 0xFF00838F, 0xFFC2185B,
+            0xFF5D4037, 0xFF9E9D24, 0xFF3949AB, 0xFFD84315, 0xFF00796B, 0xFF7B1FA2};
+
+    /** Distinct colours by sorted item id, so no two items in the chart share one (up to 12 items). */
+    static java.util.Map<String, Integer> assignColors(java.util.Collection<String> itemIds) {
+        java.util.Map<String, Integer> colors = new java.util.HashMap<>();
+        int i = 0;
+        for (String id : new java.util.TreeSet<>(itemIds)) {
+            colors.put(id, PALETTE[i++ % PALETTE.length]);
+        }
+        return colors;
+    }
+
     private final List<Week> weeks;
+    private final java.util.Map<String, Integer> colors;
     private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int normal;
     private final int over;
     private final int muted;
     private final int onSurface;
 
-    WeeklyChartView(Context context, List<Week> weeks) {
+    WeeklyChartView(Context context, List<Week> weeks, java.util.Map<String, Integer> colors) {
         super(context);
+        this.colors = colors;
         this.weeks = weeks;
-        normal = MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary);
         over = MaterialColors.getColor(this, com.google.android.material.R.attr.colorError);
         muted = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant);
         onSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface);
@@ -99,13 +118,18 @@ class WeeklyChartView extends View {
             float cx = i * slot + slot / 2;
             float h = (float) (w.spent.doubleValue() / max * chartH);
             float baseY = top + chartH;
-            bar.setColor(w.isOver() ? over : normal);
-            canvas.drawRoundRect(new RectF(cx - barW / 2, baseY - h, cx + barW / 2, baseY), 6, 6, bar);
+            float y = baseY;
+            for (java.util.Map.Entry<String, BigDecimal> seg : w.byItem.entrySet()) {
+                float segH = (float) (seg.getValue().doubleValue() / max * chartH);
+                bar.setColor(colors.get(seg.getKey()));
+                canvas.drawRect(cx - barW / 2, y - segH, cx + barW / 2, y, bar);
+                y -= segH;
+            }
 
             float markY = baseY - (float) (w.allowance.doubleValue() / max * chartH);
             canvas.drawLine(cx - barW * 0.75f, markY, cx + barW * 0.75f, markY, mark);
 
-            text.setColor(onSurface);
+            text.setColor(w.isOver() ? over : onSurface);
             text.setTextSize(UiUtil.dp(c, 11));
             canvas.drawText(compact(w.spent), cx, Math.min(baseY - h, markY) - UiUtil.dp(c, 5), text);
             text.setColor(onSurface);
