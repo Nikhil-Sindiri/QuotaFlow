@@ -16,7 +16,14 @@ public record BackupData(
         List<BudgetItem> items,
         List<BackupExpense> expenses,
         List<Commitment> commitments,
-        List<CommitmentPayment> commitmentPayments) {
+        List<CommitmentPayment> commitmentPayments,
+        List<Holding> holdings) {
+
+    public BackupData(BigDecimal defaultIncomeInr, Map<String, BigDecimal> monthIncomes,
+                      List<BudgetItem> items, List<BackupExpense> expenses,
+                      List<Commitment> commitments, List<CommitmentPayment> commitmentPayments) {
+        this(defaultIncomeInr, monthIncomes, items, expenses, commitments, commitmentPayments, List.of());
+    }
 
     public BackupData(BigDecimal defaultIncomeInr, Map<String, BigDecimal> monthIncomes,
                       List<BudgetItem> items, List<BackupExpense> expenses) {

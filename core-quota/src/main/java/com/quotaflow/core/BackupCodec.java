@@ -77,6 +77,18 @@ public final class BackupCodec {
             payments.add(o);
         }
         root.add("commitmentPayments", payments);
+
+        JsonArray holdings = new JsonArray();
+        for (Holding h : data.holdings()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", h.id());
+            o.addProperty("name", h.name());
+            o.addProperty("assetClass", h.assetClass().name());
+            o.addProperty("investedInr", h.investedInr());
+            o.addProperty("currentInr", h.currentInr());
+            holdings.add(o);
+        }
+        root.add("holdings", holdings);
         return new GsonBuilder().setPrettyPrinting().create().toJson(root);
     }
 
@@ -152,7 +164,21 @@ public final class BackupCodec {
                     payments.add(new CommitmentPayment(commitmentId, month, amount(o, "amountInr")));
                 }
             }
-            return new BackupData(defaultIncome, monthIncomes, items, expenses, commitments, payments);
+
+            List<Holding> holdings = new ArrayList<>();
+            if (root.has("holdings")) {
+                Set<String> holdingIds = new HashSet<>();
+                for (JsonElement el : array(root, "holdings")) {
+                    JsonObject o = el.getAsJsonObject();
+                    String id = string(o, "id");
+                    if (id.isEmpty() || !holdingIds.add(id)) {
+                        throw new BackupFormatException("Missing or duplicate holding id: '" + id + "'");
+                    }
+                    holdings.add(new Holding(id, string(o, "name"), AssetClass.valueOf(string(o, "assetClass")),
+                            amount(o, "investedInr"), amount(o, "currentInr")));
+                }
+            }
+            return new BackupData(defaultIncome, monthIncomes, items, expenses, commitments, payments, holdings);
         } catch (BackupFormatException e) {
             throw e;
         } catch (JsonParseException | IllegalStateException | ClassCastException

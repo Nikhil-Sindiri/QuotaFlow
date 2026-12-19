@@ -5,6 +5,9 @@ import com.quotaflow.core.BackupData;
 import com.quotaflow.core.AssetPlan;
 import com.quotaflow.core.AssetPlanner;
 import com.quotaflow.core.BudgetItem;
+import com.quotaflow.core.Holding;
+import com.quotaflow.core.NetWorth;
+import com.quotaflow.core.NetWorthCalculator;
 import com.quotaflow.core.Commitment;
 import com.quotaflow.core.CommitmentPayment;
 import com.quotaflow.core.Expense;
@@ -149,6 +152,32 @@ public class BudgetRepository {
         db.commitmentDao().deletePayment(id, month.toString());
     }
 
+    public List<Holding> loadHoldings() {
+        List<Holding> holdings = new ArrayList<>();
+        for (HoldingEntity e : db.holdingDao().getAll()) {
+            holdings.add(e.toCore());
+        }
+        return holdings;
+    }
+
+    public NetWorth loadNetWorth() {
+        return NetWorthCalculator.compute(loadHoldings());
+    }
+
+    public void addHolding(String name, com.quotaflow.core.AssetClass assetClass,
+                           BigDecimal investedInr, BigDecimal currentInr, int sortOrder) {
+        Holding h = new Holding(java.util.UUID.randomUUID().toString(), name, assetClass, investedInr, currentInr);
+        db.holdingDao().upsert(HoldingEntity.from(h, sortOrder));
+    }
+
+    public void updateHolding(Holding holding, int sortOrder) {
+        db.holdingDao().upsert(HoldingEntity.from(holding, sortOrder));
+    }
+
+    public void deleteHolding(String id) {
+        db.holdingDao().deleteById(id);
+    }
+
     public void addItem(String name, BigDecimal monthlyQuotaInr, com.quotaflow.core.BudgetMode mode, int sortOrder) {
         String id = java.util.UUID.randomUUID().toString();
         db.budgetItemDao().upsert(BudgetItemEntity.from(new BudgetItem(id, name, monthlyQuotaInr, mode), sortOrder));
@@ -193,7 +222,7 @@ public class BudgetRepository {
                 payments.add(new CommitmentPayment(e.commitmentId, YearMonth.parse(e.month), e.amountInr));
             }
         });
-        return new BackupData(defaultIncome[0], months, items, expenses, commitments, payments);
+        return new BackupData(defaultIncome[0], months, items, expenses, commitments, payments, loadHoldings());
     }
 
     /** Replaces all existing data with the backup, atomically. */
@@ -227,6 +256,13 @@ public class BudgetRepository {
                 payments.add(CommitmentPaymentEntity.create(p.commitmentId(), p.month().toString(), p.amountInr()));
             }
             db.commitmentDao().upsertPayments(payments);
+
+            db.holdingDao().deleteAll();
+            List<HoldingEntity> holdings = new ArrayList<>();
+            for (int i = 0; i < data.holdings().size(); i++) {
+                holdings.add(HoldingEntity.from(data.holdings().get(i), i));
+            }
+            db.holdingDao().upsertAll(holdings);
         });
     }
 }

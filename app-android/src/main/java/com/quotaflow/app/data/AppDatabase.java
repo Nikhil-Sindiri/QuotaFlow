@@ -16,13 +16,23 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
                 MonthIncomeEntity.class,
                 AppSettingsEntity.class,
                 CommitmentEntity.class,
-                CommitmentPaymentEntity.class
+                CommitmentPaymentEntity.class,
+                HoldingEntity.class
         },
-        version = 2,
+        version = 3,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
     private static volatile AppDatabase instance;
+
+    static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS `holdings` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, "
+                    + "`assetClass` TEXT NOT NULL, `investedInr` TEXT NOT NULL, `currentInr` TEXT NOT NULL, "
+                    + "`sortOrder` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        }
+    };
 
     static final Migration MIGRATION_1_2 = new Migration(1, 2) {
         @Override
@@ -44,13 +54,15 @@ public abstract class AppDatabase extends RoomDatabase {
 
     public abstract CommitmentDao commitmentDao();
 
+    public abstract HoldingDao holdingDao();
+
     public static AppDatabase get(Context context) {
         if (instance == null) {
             synchronized (AppDatabase.class) {
                 if (instance == null) {
                     instance = Room.databaseBuilder(
                             context.getApplicationContext(), AppDatabase.class, "quotaflow.db")
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                             .build();
                 }
             }

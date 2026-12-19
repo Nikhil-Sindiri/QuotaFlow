@@ -134,6 +134,8 @@ public class MainActivity extends AppCompatActivity {
             showAddItemDialog();
         } else if (id == R.id.action_assets) {
             startActivity(new Intent(this, CommitmentsActivity.class));
+        } else if (id == R.id.action_holdings) {
+            startActivity(new Intent(this, HoldingsActivity.class));
         } else if (id == R.id.action_stats) {
             startActivity(new Intent(this, StatsActivity.class));
         } else if (id == R.id.action_history) {

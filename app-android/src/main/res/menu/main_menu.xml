@@ -9,6 +9,10 @@
         android:showAsAction="never"
         android:title="Assets &amp; commitments" />
     <item
+        android:id="@+id/action_holdings"
+        android:showAsAction="never"
+        android:title="Holdings &amp; net worth" />
+    <item
         android:id="@+id/action_stats"
         android:showAsAction="never"
         android:title="Stats" />

@@ -34,6 +34,11 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 - Tap a commitment to mark it paid (with the actual amount), unmark it, edit or delete it. Paid status is tracked per month.
 - Included in JSON backup; older backups without commitments still import. Stores only names and amounts, never account or folio numbers.
 
+**Holdings & net worth** (menu: Holdings & net worth)
+- Track assets manually (RD, FD, mutual funds, gold...) with an asset class (Equity, Debt, Gold, Other), the invested amount and the current value.
+- Shows net worth, total gain or loss (amount and %), and the asset mix by class. Tap a holding to update its value quickly, or edit/delete it.
+- Included in JSON backup. Values are entered by hand; there is no live market data and no account numbers are stored.
+
 **Stats**
 - Spent so far, number of expenses, average per day, projected month-end spend, biggest spending day.
 - Dynamic budget verdict (on track or overshoot), per-item spend share, and a last-7-days chart.
@@ -43,13 +48,13 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 
 **App identity:** the app is named Budgetly and has a gold rupee coin on teal launcher icon (adaptive, with a monochrome variant for themed icons).
 
-**Not built yet:** holdings and net-worth tracking, reminders, browsing previous months, renaming items, moving a payment to another category, CSV export.
+**Not built yet:** reminders, browsing previous months, renaming items, moving a payment to another category, CSV export.
 
 ## Project layout
 
 | Module | Contents |
 |---|---|
-| `core-quota` | Pure Java: quota math, stats, JSON backup codec, JUnit 5 tests (47). Needs no Android SDK. |
+| `core-quota` | Pure Java: quota math, stats, JSON backup codec, JUnit 5 tests (53). Needs no Android SDK. |
 | `app-android` | Android app: Room database, Material 3 XML UI. |
 
 The `pom.xml` and `src/` in the root are a leftover IntelliJ Maven skeleton and are not used.
