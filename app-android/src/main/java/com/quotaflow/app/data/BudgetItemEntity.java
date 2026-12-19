@@ -19,6 +19,7 @@ public class BudgetItemEntity {
     @NonNull
     public String mode = BudgetMode.DYNAMIC.name();
     public int sortOrder;
+    public boolean penalizeOverspend;
 
     public static BudgetItemEntity from(BudgetItem item, int sortOrder) {
         BudgetItemEntity e = new BudgetItemEntity();
@@ -27,10 +28,11 @@ public class BudgetItemEntity {
         e.monthlyQuotaInr = item.monthlyQuotaInr();
         e.mode = item.mode().name();
         e.sortOrder = sortOrder;
+        e.penalizeOverspend = item.penalizeOverspend();
         return e;
     }
 
     public BudgetItem toCore() {
-        return new BudgetItem(id, name, monthlyQuotaInr, BudgetMode.valueOf(mode));
+        return new BudgetItem(id, name, monthlyQuotaInr, BudgetMode.valueOf(mode), penalizeOverspend);
     }
 }

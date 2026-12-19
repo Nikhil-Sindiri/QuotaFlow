@@ -14,6 +14,9 @@ public interface SettingsDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void upsertMonthIncome(MonthIncomeEntity entity);
 
+    @Query("SELECT * FROM month_income WHERE yearMonth < :yearMonth ORDER BY yearMonth DESC LIMIT 1")
+    MonthIncomeEntity getLatestIncomeBefore(String yearMonth);
+
     @Query("DELETE FROM month_income WHERE yearMonth = :yearMonth")
     void clearMonthIncome(String yearMonth);
 

@@ -14,12 +14,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
                 BudgetItemEntity.class,
                 ExpenseEntity.class,
                 MonthIncomeEntity.class,
-                AppSettingsEntity.class,
-                CommitmentEntity.class,
-                CommitmentPaymentEntity.class,
-                HoldingEntity.class
+                AppSettingsEntity.class
         },
-        version = 3,
+        version = 5,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
@@ -31,6 +28,23 @@ public abstract class AppDatabase extends RoomDatabase {
             db.execSQL("CREATE TABLE IF NOT EXISTS `holdings` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, "
                     + "`assetClass` TEXT NOT NULL, `investedInr` TEXT NOT NULL, `currentInr` TEXT NOT NULL, "
                     + "`sortOrder` INTEGER NOT NULL, PRIMARY KEY(`id`))");
+        }
+    };
+
+    /** Drops the removed assets, commitments and holdings features' tables. */
+    static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `budget_items` ADD COLUMN `penalizeOverspend` INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
+    static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("DROP TABLE IF EXISTS `commitment_payments`");
+            db.execSQL("DROP TABLE IF EXISTS `commitments`");
+            db.execSQL("DROP TABLE IF EXISTS `holdings`");
         }
     };
 
@@ -52,17 +66,13 @@ public abstract class AppDatabase extends RoomDatabase {
 
     public abstract SettingsDao settingsDao();
 
-    public abstract CommitmentDao commitmentDao();
-
-    public abstract HoldingDao holdingDao();
-
     public static AppDatabase get(Context context) {
         if (instance == null) {
             synchronized (AppDatabase.class) {
                 if (instance == null) {
                     instance = Room.databaseBuilder(
                             context.getApplicationContext(), AppDatabase.class, "quotaflow.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                             .build();
                 }
             }
