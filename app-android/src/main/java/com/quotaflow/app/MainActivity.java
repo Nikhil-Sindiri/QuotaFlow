@@ -42,6 +42,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends AppCompatActivity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final android.os.Handler midnightHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean setupShowing;
     private BudgetRepository repo;
     private ItemAdapter adapter;
     private MonthSummary current;
@@ -84,10 +85,7 @@ public class MainActivity extends AppCompatActivity {
         list.setAdapter(adapter);
         findViewById(R.id.addExpense).setOnClickListener(v -> showAddExpenseDialog());
 
-        io.execute(() -> {
-            repo.ensureSeeded();
-            reload();
-        });
+        io.execute(this::reload);
     }
 
     @Override
@@ -200,9 +198,15 @@ public class MainActivity extends AppCompatActivity {
 
     /** Must run on the io executor. */
     private void reload() {
+        boolean setup = repo.needsSetup();
         LocalDate today = LocalDate.now();
         MonthSummary s = repo.loadSummary(today);
-        runOnUiThread(() -> render(today, s));
+        runOnUiThread(() -> {
+            render(today, s);
+            if (setup) {
+                showSetupDialog();
+            }
+        });
     }
 
     private void render(LocalDate today, MonthSummary s) {
@@ -223,6 +227,33 @@ public class MainActivity extends AppCompatActivity {
         meta.setText("Income " + UiUtil.money(s.incomeInr())
                 + " · unallocated " + UiUtil.money(s.unallocatedInr()));
         adapter.submit(s.items());
+        if (s.items().isEmpty()) {
+            split.setText("No budget items yet. Menu → Add budget item.");
+        }
+    }
+
+    private void showSetupDialog() {
+        if (setupShowing) {
+            return;
+        }
+        setupShowing = true;
+        EditText income = UiUtil.decimalField(this, "Monthly take-home income (₹)", null);
+        new AlertDialog.Builder(this)
+                .setTitle("Welcome! Let's set up")
+                .setMessage("Enter your monthly income. You can change it any time, and per month too.")
+                .setView(form(income))
+                .setCancelable(false)
+                .setPositiveButton("Use starter categories", (d, w) -> finishSetup(income, true))
+                .setNegativeButton("Start empty", (d, w) -> finishSetup(income, false))
+                .setNeutralButton("Restore backup",
+                        (d, w) -> importLauncher.launch(new String[]{"application/json", "text/plain"}))
+                .setOnDismissListener(d -> setupShowing = false)
+                .show();
+    }
+
+    private void finishSetup(EditText income, boolean starter) {
+        BigDecimal value = UiUtil.parseAmount(income.getText());
+        runThenReload(() -> repo.completeSetup(value == null ? BigDecimal.ZERO : value, starter));
     }
 
     private void runThenReload(Runnable work) {

@@ -34,20 +34,21 @@ public class BudgetRepository {
         this.db = AppDatabase.get(context);
     }
 
-    /** Inserts the seed items and default income on first run; safe to call repeatedly. */
-    public void ensureSeeded() {
+    /** True on a fresh install, before the user has finished (or restored a backup in) the first-run setup. */
+    public boolean needsSetup() {
+        return db.settingsDao().getSettings() == null && db.budgetItemDao().count() == 0;
+    }
+
+    public void completeSetup(BigDecimal monthlyIncomeInr, boolean useStarterCategories) {
         db.runInTransaction(() -> {
-            if (db.budgetItemDao().count() == 0) {
-                List<BudgetItemEntity> seeded = new ArrayList<>();
-                List<BudgetItem> items = SeedData.defaultItems();
+            db.settingsDao().upsertSettings(AppSettingsEntity.create(monthlyIncomeInr));
+            if (useStarterCategories) {
+                List<BudgetItem> items = SeedData.starterCategories();
+                List<BudgetItemEntity> entities = new ArrayList<>();
                 for (int i = 0; i < items.size(); i++) {
-                    seeded.add(BudgetItemEntity.from(items.get(i), i));
+                    entities.add(BudgetItemEntity.from(items.get(i), i));
                 }
-                db.budgetItemDao().upsertAll(seeded);
-            }
-            if (db.settingsDao().getSettings() == null) {
-                db.settingsDao().upsertSettings(
-                        AppSettingsEntity.create(SeedData.DEFAULT_MONTHLY_INCOME_INR));
+                db.budgetItemDao().upsertAll(entities);
             }
         });
     }
@@ -91,7 +92,7 @@ public class BudgetRepository {
             return override.incomeInr;
         }
         AppSettingsEntity settings = db.settingsDao().getSettings();
-        return settings != null ? settings.defaultIncomeInr : SeedData.DEFAULT_MONTHLY_INCOME_INR;
+        return settings != null ? settings.defaultIncomeInr : BigDecimal.ZERO;
     }
 
     public long addExpense(String itemId, LocalDate date, BigDecimal amountInr, String note) {
@@ -210,7 +211,7 @@ public class BudgetRepository {
             }
             AppSettingsEntity settings = db.settingsDao().getSettings();
             defaultIncome[0] = settings != null
-                    ? settings.defaultIncomeInr : SeedData.DEFAULT_MONTHLY_INCOME_INR;
+                    ? settings.defaultIncomeInr : BigDecimal.ZERO;
         });
         List<Commitment> commitments = new ArrayList<>();
         List<CommitmentPayment> payments = new ArrayList<>();

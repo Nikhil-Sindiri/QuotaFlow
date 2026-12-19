@@ -13,7 +13,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 - FIXED items (rent, subscriptions) are excluded from the daily division and have no spend tracking.
 
 **Budget items**
-- Ships with 12 seed items (PG Rent, Subscriptions, Electricity, Protein, and so on) and a default income of ₹133,822.
+- First launch shows a setup dialog: enter your monthly income, then choose generic starter categories (Rent, Groceries, Transport, ... all at ₹0 for you to fill in), start empty, or restore a backup. No personal data is pre-filled.
 - Add new items (name, monthly quota, Fixed or Dynamic) from the menu: **Add budget item**.
 - Tap an item to edit its monthly quota or switch it between Fixed and Dynamic. The quota recalculates immediately.
 - Delete an item from its edit dialog (also deletes its payments, after confirmation).
@@ -54,7 +54,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 
 | Module | Contents |
 |---|---|
-| `core-quota` | Pure Java: quota math, stats, JSON backup codec, JUnit 5 tests (53). Needs no Android SDK. |
+| `core-quota` | Pure Java: quota math, stats, JSON backup codec, JUnit 5 tests (54). Needs no Android SDK. |
 | `app-android` | Android app: Room database, Material 3 XML UI. |
 
 The `pom.xml` and `src/` in the root are a leftover IntelliJ Maven skeleton and are not used.
