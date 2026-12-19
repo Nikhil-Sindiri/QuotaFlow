@@ -99,23 +99,22 @@ public class CommitmentsActivity extends AppCompatActivity {
     }
 
     private void showPaidDialog(Commitment c) {
-        EditText amount = UiUtil.decimalField(this, "Amount paid (₹)", c.plannedInr().toPlainString());
-        new AlertDialog.Builder(this)
+        EditText amount = UiUtil.decimalField(this, "Amount paid (₹) *", c.plannedInr().toPlainString());
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle("Mark " + c.name() + " paid")
                 .setView(form(amount))
-                .setPositiveButton("Save", (d, w) -> {
-                    BigDecimal value = UiUtil.parseAmount(amount.getText());
-                    if (value == null || value.signum() == 0) {
-                        Toast.makeText(this, "Enter a valid amount", Toast.LENGTH_SHORT).show();
-                        return;
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    BigDecimal value = UiUtil.requiredAmount(amount, false);
+                    if (value == null) {
+                        return false;
                     }
                     io.execute(() -> {
                         repo.markCommitmentPaid(c.id(), YearMonth.now(), value);
                         load();
                     });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     private void confirmDelete(Commitment c) {
@@ -135,23 +134,24 @@ public class CommitmentsActivity extends AppCompatActivity {
         Commitment c = existing == null ? null : (Commitment) existing[0];
         int sortOrder = existing == null ? rows.size() : (int) existing[1];
         EditText name = new EditText(this);
-        name.setHint("Name (e.g. HDFC RD, Index SIP)");
+        name.setHint("Name * (e.g. HDFC RD, Index SIP)");
         name.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        EditText planned = UiUtil.decimalField(this, "Planned per month (₹)",
+        EditText planned = UiUtil.decimalField(this, "Planned per month (₹) *",
                 c == null ? null : c.plannedInr().toPlainString());
         if (c != null) {
             name.setText(c.name());
         }
-        new AlertDialog.Builder(this)
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle(c == null ? "Add commitment" : "Edit commitment")
+                .setMessage("* required")
                 .setView(form(name, planned))
-                .setPositiveButton("Save", (d, w) -> {
-                    String label = name.getText().toString().trim();
-                    BigDecimal value = UiUtil.parseAmount(planned.getText());
-                    if (label.isEmpty() || value == null) {
-                        Toast.makeText(this, "Enter a name and a valid amount", Toast.LENGTH_SHORT).show();
-                        return;
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    String label = UiUtil.requiredText(name);
+                    BigDecimal value = UiUtil.requiredAmount(planned, false);
+                    if (label == null || value == null) {
+                        return false;
                     }
                     io.execute(() -> {
                         if (c == null) {
@@ -161,9 +161,8 @@ public class CommitmentsActivity extends AppCompatActivity {
                         }
                         load();
                     });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     private LinearLayout form(View... children) {

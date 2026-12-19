@@ -283,19 +283,20 @@ public class MainActivity extends AppCompatActivity {
         }
         Spinner spinner = new Spinner(this);
         spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
-        EditText amount = UiUtil.decimalField(this, "Amount (₹)", null);
+        EditText amount = UiUtil.decimalField(this, "Amount (₹) *", null);
         EditText note = new EditText(this);
         note.setHint("Note (optional)");
 
         LinearLayout box = form(spinner, amount, note);
-        new AlertDialog.Builder(this)
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle("Add expense")
+                .setMessage("* required")
                 .setView(box)
-                .setPositiveButton("Add", (d, w) -> {
-                    BigDecimal value = UiUtil.parseAmount(amount.getText());
-                    if (value == null || value.signum() == 0) {
-                        Toast.makeText(this, "Enter a valid amount", Toast.LENGTH_SHORT).show();
-                        return;
+                .setPositiveButton("Add", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    BigDecimal value = UiUtil.requiredAmount(amount, false);
+                    if (value == null) {
+                        return false;
                     }
                     String itemId = items.get(spinner.getSelectedItemPosition()).item().id();
                     String text = note.getText().toString().trim();
@@ -308,9 +309,8 @@ public class MainActivity extends AppCompatActivity {
                                 .setAction("UNDO", v -> runThenReload(() -> repo.deleteExpense(expenseId)))
                                 .show());
                     });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     private void showAddItemDialog() {
@@ -318,54 +318,53 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         EditText name = new EditText(this);
-        name.setHint("Name");
+        name.setHint("Name *");
         name.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        EditText quota = UiUtil.decimalField(this, "Monthly quota (₹)", null);
+        EditText quota = UiUtil.decimalField(this, "Monthly quota (₹) *", null);
         CheckBox dynamic = new CheckBox(this);
         dynamic.setText("Dynamic (divide remaining budget across remaining days)");
         dynamic.setChecked(true);
         int sortOrder = current.items().size();
 
-        new AlertDialog.Builder(this)
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle("Add budget item")
+                .setMessage("* required")
                 .setView(form(name, quota, dynamic))
-                .setPositiveButton("Add", (d, w) -> {
-                    String label = name.getText().toString().trim();
-                    BigDecimal value = UiUtil.parseAmount(quota.getText());
-                    if (label.isEmpty() || value == null) {
-                        Toast.makeText(this, "Enter a name and a valid quota", Toast.LENGTH_SHORT).show();
-                        return;
+                .setPositiveButton("Add", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    String label = UiUtil.requiredText(name);
+                    BigDecimal value = UiUtil.requiredAmount(quota, true);
+                    if (label == null || value == null) {
+                        return false;
                     }
                     BudgetMode mode = dynamic.isChecked() ? BudgetMode.DYNAMIC : BudgetMode.FIXED;
                     runThenReload(() -> repo.addItem(label, value, mode, sortOrder));
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     private void showEditItemDialog(BudgetItem item, int position) {
-        EditText quota = UiUtil.decimalField(this, "Monthly quota (₹)", item.monthlyQuotaInr().toPlainString());
+        EditText quota = UiUtil.decimalField(this, "Monthly quota (₹) *", item.monthlyQuotaInr().toPlainString());
         CheckBox dynamic = new CheckBox(this);
         dynamic.setText("Dynamic (divide remaining budget across remaining days)");
         dynamic.setChecked(item.mode() == BudgetMode.DYNAMIC);
 
-        new AlertDialog.Builder(this)
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle(item.name())
                 .setView(form(quota, dynamic))
-                .setPositiveButton("Save", (d, w) -> {
-                    BigDecimal value = UiUtil.parseAmount(quota.getText());
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null)
+                .setNeutralButton("Delete", (d, w) -> confirmDeleteItem(item)), () -> {
+                    BigDecimal value = UiUtil.requiredAmount(quota, true);
                     if (value == null) {
-                        Toast.makeText(this, "Enter a valid quota", Toast.LENGTH_SHORT).show();
-                        return;
+                        return false;
                     }
                     BudgetItem updated = item.withMonthlyQuota(value)
                             .withMode(dynamic.isChecked() ? BudgetMode.DYNAMIC : BudgetMode.FIXED);
                     runThenReload(() -> repo.updateItem(updated, position));
-                })
-                .setNegativeButton("Cancel", null)
-                .setNeutralButton("Delete", (d, w) -> confirmDeleteItem(item))
-                .show();
+                    return true;
+                });
     }
 
     private void confirmDeleteItem(BudgetItem item) {
@@ -381,16 +380,16 @@ public class MainActivity extends AppCompatActivity {
         if (current == null) {
             return;
         }
-        EditText field = UiUtil.decimalField(this, "Income (₹)", current.incomeInr().toPlainString());
+        EditText field = UiUtil.decimalField(this, "Income (₹) *", current.incomeInr().toPlainString());
         YearMonth month = YearMonth.now();
-        new AlertDialog.Builder(this)
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle(forThisMonth ? "Income for " + month : "Default monthly income")
                 .setView(form(field))
-                .setPositiveButton("Save", (d, w) -> {
-                    BigDecimal value = UiUtil.parseAmount(field.getText());
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    BigDecimal value = UiUtil.requiredAmount(field, true);
                     if (value == null) {
-                        Toast.makeText(this, "Enter a valid amount", Toast.LENGTH_SHORT).show();
-                        return;
+                        return false;
                     }
                     runThenReload(() -> {
                         if (forThisMonth) {
@@ -399,9 +398,8 @@ public class MainActivity extends AppCompatActivity {
                             repo.setDefaultIncome(value);
                         }
                     });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     private LinearLayout form(android.view.View... children) {

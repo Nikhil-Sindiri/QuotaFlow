@@ -124,7 +124,7 @@ public class ExpensesActivity extends AppCompatActivity {
     }
 
     private void showEditDialog(ExpenseEntity e) {
-        EditText amount = UiUtil.decimalField(this, "Amount (₹)", e.amountInr.toPlainString());
+        EditText amount = UiUtil.decimalField(this, "Amount (₹) *", e.amountInr.toPlainString());
         EditText note = new EditText(this);
         note.setHint("Note (optional)");
         note.setText(e.note == null ? "" : e.note);
@@ -144,14 +144,14 @@ public class ExpensesActivity extends AppCompatActivity {
         box.addView(note);
         box.addView(dateButton);
 
-        new AlertDialog.Builder(this)
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle("Edit payment")
                 .setView(box)
-                .setPositiveButton("Save", (d, w) -> {
-                    BigDecimal value = UiUtil.parseAmount(amount.getText());
-                    if (value == null || value.signum() == 0) {
-                        Toast.makeText(this, "Enter a valid amount", Toast.LENGTH_SHORT).show();
-                        return;
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    BigDecimal value = UiUtil.requiredAmount(amount, false);
+                    if (value == null) {
+                        return false;
                     }
                     String text = note.getText().toString().trim();
                     e.amountInr = value;
@@ -161,9 +161,8 @@ public class ExpensesActivity extends AppCompatActivity {
                         repo.updateExpense(e);
                         load();
                     });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     private void load() {

@@ -104,30 +104,29 @@ public class HoldingsActivity extends AppCompatActivity {
     }
 
     private void showValueDialog(Holding h, int position) {
-        EditText current = UiUtil.decimalField(this, "Current value (₹)", h.currentInr().toPlainString());
-        new AlertDialog.Builder(this)
+        EditText current = UiUtil.decimalField(this, "Current value (₹) *", h.currentInr().toPlainString());
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle("Update " + h.name())
                 .setView(form(current))
-                .setPositiveButton("Save", (d, w) -> {
-                    BigDecimal value = UiUtil.parseAmount(current.getText());
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    BigDecimal value = UiUtil.requiredAmount(current, true);
                     if (value == null) {
-                        Toast.makeText(this, "Enter a valid amount", Toast.LENGTH_SHORT).show();
-                        return;
+                        return false;
                     }
                     io.execute(() -> {
                         repo.updateHolding(new Holding(h.id(), h.name(), h.assetClass(), h.investedInr(), value),
                                 position);
                         load();
                     });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     /** @param existing null to add a new holding */
     private void showEditDialog(Holding existing, int position) {
         EditText name = new EditText(this);
-        name.setHint("Name (e.g. Nifty 50 fund, HDFC FD)");
+        name.setHint("Name * (e.g. Nifty 50 fund, HDFC FD)");
         name.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         Spinner type = new Spinner(this);
@@ -136,24 +135,25 @@ public class HoldingsActivity extends AppCompatActivity {
             labels.add(label(c));
         }
         type.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
-        EditText invested = UiUtil.decimalField(this, "Invested (₹)",
+        EditText invested = UiUtil.decimalField(this, "Invested (₹) *",
                 existing == null ? null : existing.investedInr().toPlainString());
-        EditText current = UiUtil.decimalField(this, "Current value (₹)",
+        EditText current = UiUtil.decimalField(this, "Current value (₹) *",
                 existing == null ? null : existing.currentInr().toPlainString());
         if (existing != null) {
             name.setText(existing.name());
             type.setSelection(existing.assetClass().ordinal());
         }
-        new AlertDialog.Builder(this)
+        UiUtil.showValidated(new AlertDialog.Builder(this)
                 .setTitle(existing == null ? "Add holding" : "Edit holding")
+                .setMessage("* required")
                 .setView(form(name, type, invested, current))
-                .setPositiveButton("Save", (d, w) -> {
-                    String label = name.getText().toString().trim();
-                    BigDecimal inv = UiUtil.parseAmount(invested.getText());
-                    BigDecimal cur = UiUtil.parseAmount(current.getText());
-                    if (label.isEmpty() || inv == null || cur == null) {
-                        Toast.makeText(this, "Enter a name and valid amounts", Toast.LENGTH_SHORT).show();
-                        return;
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    String label = UiUtil.requiredText(name);
+                    BigDecimal inv = UiUtil.requiredAmount(invested, true);
+                    BigDecimal cur = UiUtil.requiredAmount(current, true);
+                    if (label == null || inv == null || cur == null) {
+                        return false;
                     }
                     AssetClass assetClass = AssetClass.values()[type.getSelectedItemPosition()];
                     io.execute(() -> {
@@ -164,9 +164,8 @@ public class HoldingsActivity extends AppCompatActivity {
                         }
                         load();
                     });
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
+                    return true;
+                });
     }
 
     private LinearLayout form(View... children) {
