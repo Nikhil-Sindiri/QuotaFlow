@@ -55,21 +55,22 @@
                     android:contentDescription="Choose month"
                     android:gravity="center"
                     android:orientation="vertical"
+                    android:paddingHorizontal="12dp"
                     android:paddingVertical="6dp">
 
                     <TextView
                         android:id="@+id/monthLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="?attr/colorOnPrimaryContainer"
-                        android:textSize="20sp"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="18sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/monthSub"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textColor="?attr/colorOnPrimaryContainer"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="12sp" />
                 </LinearLayout>
 
