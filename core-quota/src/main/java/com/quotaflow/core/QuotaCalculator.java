@@ -42,7 +42,9 @@ public final class QuotaCalculator {
                     }
                 }
             }
-            BigDecimal remaining = item.monthlyQuotaInr().subtract(spent);
+            BigDecimal carried = item.mode() == BudgetMode.DYNAMIC && item.penalizeOverspend()
+                    ? carriedOverspend(item, expenses, month) : BigDecimal.ZERO;
+            BigDecimal remaining = item.monthlyQuotaInr().subtract(carried).subtract(spent);
             BigDecimal daily = BigDecimal.ZERO;
             BigDecimal todayLeft = BigDecimal.ZERO;
             if (item.mode() == BudgetMode.DYNAMIC) {
@@ -55,9 +57,28 @@ public final class QuotaCalculator {
             allocated = allocated.add(item.monthlyQuotaInr());
             dailyTotal = dailyTotal.add(daily);
             todayLeftTotal = todayLeftTotal.add(todayLeft);
-            results.add(new ItemQuota(item, spent, remaining, daily, todayLeft));
+            results.add(new ItemQuota(item, spent, remaining, daily, todayLeft, carried));
         }
         return new MonthSummary(days, incomeInr, incomeInr.subtract(allocated),
                 dailyTotal, todayLeftTotal, List.copyOf(results));
+    }
+
+    /** Overspend rolled forward month by month from the item's first expense up to (not including) {@code month}. */
+    static BigDecimal carriedOverspend(BudgetItem item, List<Expense> expenses, YearMonth month) {
+        java.util.Map<YearMonth, BigDecimal> byMonth = new java.util.TreeMap<>();
+        for (Expense e : expenses) {
+            YearMonth m = YearMonth.from(e.date());
+            if (e.itemId().equals(item.id()) && m.isBefore(month)) {
+                byMonth.merge(m, e.amountInr(), BigDecimal::add);
+            }
+        }
+        BigDecimal carry = BigDecimal.ZERO;
+        YearMonth cursor = byMonth.isEmpty() ? month : ((java.util.TreeMap<YearMonth, BigDecimal>) byMonth).firstKey();
+        while (cursor.isBefore(month)) {
+            BigDecimal spent = byMonth.getOrDefault(cursor, BigDecimal.ZERO);
+            carry = spent.add(carry).subtract(item.monthlyQuotaInr()).max(BigDecimal.ZERO);
+            cursor = cursor.plusMonths(1);
+        }
+        return carry;
     }
 }

@@ -41,6 +41,7 @@ public final class BackupCodec {
             o.addProperty("name", item.name());
             o.addProperty("monthlyQuotaInr", item.monthlyQuotaInr());
             o.addProperty("mode", item.mode().name());
+            o.addProperty("penalizeOverspend", item.penalizeOverspend());
             items.add(o);
         }
         root.add("items", items);
@@ -58,37 +59,6 @@ public final class BackupCodec {
         }
         root.add("expenses", expenses);
 
-        JsonArray commitments = new JsonArray();
-        for (Commitment c : data.commitments()) {
-            JsonObject o = new JsonObject();
-            o.addProperty("id", c.id());
-            o.addProperty("name", c.name());
-            o.addProperty("plannedInr", c.plannedInr());
-            commitments.add(o);
-        }
-        root.add("commitments", commitments);
-
-        JsonArray payments = new JsonArray();
-        for (CommitmentPayment p : data.commitmentPayments()) {
-            JsonObject o = new JsonObject();
-            o.addProperty("commitmentId", p.commitmentId());
-            o.addProperty("month", p.month().toString());
-            o.addProperty("amountInr", p.amountInr());
-            payments.add(o);
-        }
-        root.add("commitmentPayments", payments);
-
-        JsonArray holdings = new JsonArray();
-        for (Holding h : data.holdings()) {
-            JsonObject o = new JsonObject();
-            o.addProperty("id", h.id());
-            o.addProperty("name", h.name());
-            o.addProperty("assetClass", h.assetClass().name());
-            o.addProperty("investedInr", h.investedInr());
-            o.addProperty("currentInr", h.currentInr());
-            holdings.add(o);
-        }
-        root.add("holdings", holdings);
         return new GsonBuilder().setPrettyPrinting().create().toJson(root);
     }
 
@@ -120,7 +90,8 @@ public final class BackupCodec {
                     throw new BackupFormatException("Missing or duplicate item id: '" + id + "'");
                 }
                 items.add(new BudgetItem(id, string(o, "name"), amount(o, "monthlyQuotaInr"),
-                        BudgetMode.valueOf(string(o, "mode"))));
+                        BudgetMode.valueOf(string(o, "mode")),
+                        o.has("penalizeOverspend") && o.get("penalizeOverspend").getAsBoolean()));
             }
 
             List<BackupExpense> expenses = new ArrayList<>();
@@ -135,50 +106,7 @@ public final class BackupCodec {
                         amount(o, "amountInr"), note));
             }
 
-            // Optional: backups written before commitments existed omit these arrays.
-            List<Commitment> commitments = new ArrayList<>();
-            Set<String> commitmentIds = new HashSet<>();
-            if (root.has("commitments")) {
-                for (JsonElement el : array(root, "commitments")) {
-                    JsonObject o = el.getAsJsonObject();
-                    String id = string(o, "id");
-                    if (id.isEmpty() || !commitmentIds.add(id)) {
-                        throw new BackupFormatException("Missing or duplicate commitment id: '" + id + "'");
-                    }
-                    commitments.add(new Commitment(id, string(o, "name"), amount(o, "plannedInr")));
-                }
-            }
-            List<CommitmentPayment> payments = new ArrayList<>();
-            if (root.has("commitmentPayments")) {
-                Set<String> seen = new HashSet<>();
-                for (JsonElement el : array(root, "commitmentPayments")) {
-                    JsonObject o = el.getAsJsonObject();
-                    String commitmentId = string(o, "commitmentId");
-                    if (!commitmentIds.contains(commitmentId)) {
-                        throw new BackupFormatException("Payment references unknown commitment: " + commitmentId);
-                    }
-                    YearMonth month = YearMonth.parse(string(o, "month"));
-                    if (!seen.add(commitmentId + "|" + month)) {
-                        throw new BackupFormatException("Duplicate payment for " + commitmentId + " in " + month);
-                    }
-                    payments.add(new CommitmentPayment(commitmentId, month, amount(o, "amountInr")));
-                }
-            }
-
-            List<Holding> holdings = new ArrayList<>();
-            if (root.has("holdings")) {
-                Set<String> holdingIds = new HashSet<>();
-                for (JsonElement el : array(root, "holdings")) {
-                    JsonObject o = el.getAsJsonObject();
-                    String id = string(o, "id");
-                    if (id.isEmpty() || !holdingIds.add(id)) {
-                        throw new BackupFormatException("Missing or duplicate holding id: '" + id + "'");
-                    }
-                    holdings.add(new Holding(id, string(o, "name"), AssetClass.valueOf(string(o, "assetClass")),
-                            amount(o, "investedInr"), amount(o, "currentInr")));
-                }
-            }
-            return new BackupData(defaultIncome, monthIncomes, items, expenses, commitments, payments, holdings);
+            return new BackupData(defaultIncome, monthIncomes, items, expenses);
         } catch (BackupFormatException e) {
             throw e;
         } catch (JsonParseException | IllegalStateException | ClassCastException

@@ -187,4 +187,33 @@ class QuotaCalculatorTest {
         // dynamic total 30160 / 31 = 972.90; per-item rounding makes the sum approximate
         assertTrue(s.dailyQuotaInr().subtract(bd("972.90")).abs().compareTo(bd("0.10")) <= 0);
     }
+
+    @Test
+    void penalizedOverspendReducesNextMonthOnly() {
+        BudgetItem plain = new BudgetItem("p", "P", bd("3600"), BudgetMode.DYNAMIC, false);
+        BudgetItem penalised = plain.withPenalizeOverspend(true);
+        List<Expense> jan = List.of(new Expense("p", LocalDate.of(2026, 1, 10), bd("4000")));
+        LocalDate feb = LocalDate.of(2026, 2, 1);
+
+        ItemQuota a = QuotaCalculator.summarize(bd("10000"), List.of(plain), jan, feb).items().get(0);
+        ItemQuota b = QuotaCalculator.summarize(bd("10000"), List.of(penalised), jan, feb).items().get(0);
+
+        assertEquals(0, a.remainingInr().compareTo(bd("3600")));
+        assertEquals(0, b.carriedOverInr().compareTo(bd("400")));
+        assertEquals(0, b.remainingInr().compareTo(bd("3200")));
+    }
+
+    @Test
+    void underspendDoesNotCarryAndOverspendChainsAcrossMonths() {
+        BudgetItem item = new BudgetItem("p", "P", bd("1000"), BudgetMode.DYNAMIC, true);
+        List<Expense> ex = List.of(
+                new Expense("p", LocalDate.of(2026, 1, 5), bd("1500")),
+                new Expense("p", LocalDate.of(2026, 2, 5), bd("1000")));
+        ItemQuota mar = QuotaCalculator.summarize(bd("5000"), List.of(item), ex, LocalDate.of(2026, 3, 1)).items().get(0);
+        assertEquals(0, mar.carriedOverInr().compareTo(bd("500")));
+
+        List<Expense> under = List.of(new Expense("p", LocalDate.of(2026, 1, 5), bd("200")));
+        ItemQuota feb = QuotaCalculator.summarize(bd("5000"), List.of(item), under, LocalDate.of(2026, 2, 1)).items().get(0);
+        assertEquals(0, feb.carriedOverInr().signum());
+    }
 }
