@@ -41,6 +41,7 @@ import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final android.os.Handler midnightHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private BudgetRepository repo;
     private ItemAdapter adapter;
     private MonthSummary current;
@@ -91,6 +92,25 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         io.execute(this::reload);
+        scheduleMidnightRefresh();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        midnightHandler.removeCallbacksAndMessages(null);
+    }
+
+    /** Re-renders at the next local midnight so the quota rolls over while the app stays open. */
+    private void scheduleMidnightRefresh() {
+        midnightHandler.removeCallbacksAndMessages(null);
+        java.time.ZonedDateTime now = java.time.ZonedDateTime.now();
+        long delay = java.time.Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay(now.getZone()))
+                .toMillis() + 1000;
+        midnightHandler.postDelayed(() -> {
+            io.execute(this::reload);
+            scheduleMidnightRefresh();
+        }, delay);
     }
 
     @Override
