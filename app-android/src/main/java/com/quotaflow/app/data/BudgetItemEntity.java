@@ -19,6 +19,8 @@ public class BudgetItemEntity {
     @NonNull
     public String mode = BudgetMode.DYNAMIC.name();
     public int sortOrder;
+    /** Unused leftover from an earlier build (DB v5); kept so those installs migrate without data loss. */
+    public boolean penalizeOverspend;
 
     public static BudgetItemEntity from(BudgetItem item, int sortOrder) {
         BudgetItemEntity e = new BudgetItemEntity();

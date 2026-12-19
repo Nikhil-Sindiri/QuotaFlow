@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
                 AppSettingsEntity.class,
                 PenaltyEntity.class
         },
-        version = 5,
+        version = 6,
         exportSchema = false)
 @TypeConverters(Converters.class)
 public abstract class AppDatabase extends RoomDatabase {
@@ -32,8 +32,15 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
-    /** Adds per-month "penalise next month" markers. */
     static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE `budget_items` ADD COLUMN `penalizeOverspend` INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
+    /** Adds per-month "penalise next month" markers. */
+    static final Migration MIGRATION_5_6 = new Migration(5, 6) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
             db.execSQL("CREATE TABLE IF NOT EXISTS `penalties` (`itemId` TEXT NOT NULL, `month` TEXT NOT NULL, "
@@ -77,7 +84,7 @@ public abstract class AppDatabase extends RoomDatabase {
                 if (instance == null) {
                     instance = Room.databaseBuilder(
                             context.getApplicationContext(), AppDatabase.class, "quotaflow.db")
-                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                             .build();
                 }
             }
