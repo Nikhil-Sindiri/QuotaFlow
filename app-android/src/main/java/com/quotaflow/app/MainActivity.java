@@ -227,19 +227,34 @@ public class MainActivity extends AppCompatActivity {
     private void showMonthPicker() {
         YearMonth now = YearMonth.now();
         android.widget.NumberPicker monthPicker = new android.widget.NumberPicker(this);
-        String[] names = new String[12];
-        for (int i = 0; i < 12; i++) {
-            names[i] = java.time.Month.of(i + 1).getDisplayName(java.time.format.TextStyle.FULL,
-                    java.util.Locale.getDefault());
-        }
-        monthPicker.setMinValue(1);
-        monthPicker.setMaxValue(12);
-        monthPicker.setDisplayedValues(names);
-        monthPicker.setValue(viewedMonth.getMonthValue());
         android.widget.NumberPicker yearPicker = new android.widget.NumberPicker(this);
         yearPicker.setMinValue(earliestMonth.getYear());
         yearPicker.setMaxValue(now.getYear());
         yearPicker.setValue(viewedMonth.getYear());
+        yearPicker.setWrapSelectorWheel(false);
+        monthPicker.setWrapSelectorWheel(false);
+        Runnable limitMonths = () -> {
+            int year = yearPicker.getValue();
+            int min = year == earliestMonth.getYear() ? earliestMonth.getMonthValue() : 1;
+            int max = year == now.getYear() ? now.getMonthValue() : 12;
+            int keep = Math.max(min, Math.min(max, monthPicker.getValue()));
+            monthPicker.setDisplayedValues(null);
+            monthPicker.setMinValue(min);
+            monthPicker.setMaxValue(max);
+            String[] names = new String[max - min + 1];
+            for (int m = min; m <= max; m++) {
+                names[m - min] = java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.FULL,
+                        java.util.Locale.getDefault());
+            }
+            monthPicker.setDisplayedValues(names);
+            monthPicker.setValue(keep);
+        };
+        monthPicker.setMinValue(1);
+        monthPicker.setMaxValue(1);
+        monthPicker.setValue(viewedMonth.getMonthValue());
+        limitMonths.run();
+        monthPicker.setValue(viewedMonth.getMonthValue());
+        yearPicker.setOnValueChangedListener((picker, oldVal, newVal) -> limitMonths.run());
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(android.view.Gravity.CENTER);
