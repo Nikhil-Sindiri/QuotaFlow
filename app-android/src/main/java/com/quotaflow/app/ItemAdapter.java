@@ -31,6 +31,7 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
 
     private final List<ItemQuota> data = new ArrayList<>();
     private BudgetMode filter;
+    private boolean readOnly;
     // Each row is an index into data, so edit positions stay stable under a filter.
     private final List<Object> rows = new ArrayList<>();
     private final Map<String, List<ExpenseEntity>> recent = new java.util.HashMap<>();
@@ -58,6 +59,11 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         recent.clear();
         recent.putAll(recentExpenses);
         rebuildRows();
+    }
+
+    void setReadOnly(boolean readOnly) {
+        this.readOnly = readOnly;
+        expanded.clear();
     }
 
     void setFilter(BudgetMode filter) {
@@ -103,7 +109,7 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
                     + (q.carriedOverInr().signum() > 0
                             ? "\nIncludes " + UiUtil.money(q.carriedOverInr()) + " overspend carried from earlier months"
                             : ""));
-            h.daily.setText(UiUtil.money(q.dailyQuotaInr()) + "/day");
+            h.daily.setText(readOnly ? "" : UiUtil.money(q.dailyQuotaInr()) + "/day");
         } else {
             h.detail.setText("Fixed monthly payment · not part of the daily quota");
             h.daily.setText(UiUtil.money(q.item().monthlyQuotaInr()) + "/mo");
@@ -122,12 +128,17 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             h.progress.setProgressCompat(percent, false);
         }
         // The tile grows to offer the penalty only while it applies (or to undo one already set).
-        boolean offer = dynamic && (q.isOverspent() || q.penalizedThisMonth());
+        boolean offer = !readOnly && dynamic && (q.isOverspent() || q.penalizedThisMonth());
         h.penalize.setVisibility(offer ? View.VISIBLE : View.GONE);
         h.penalize.setText(q.penalizedThisMonth()
                 ? "Penalising next month · tap to undo" : "Penalise next month");
         h.penalize.setOnClickListener(v -> penalizeListener.onToggle(q, !q.penalizedThisMonth()));
-        h.itemView.setOnClickListener(v -> listener.onClick(q, dataIndex));
+        if (readOnly) {
+            h.itemView.setOnClickListener(null);
+            h.itemView.setClickable(false);
+        } else {
+            h.itemView.setOnClickListener(v -> listener.onClick(q, dataIndex));
+        }
 
         // Fixed items have no payments to show.
         h.toggle.setVisibility(dynamic ? View.VISIBLE : View.GONE);
@@ -150,7 +161,8 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         android.content.Context ctx = h.itemView.getContext();
         List<ExpenseEntity> expenses = recent.get(q.item().id());
         TextView title = new TextView(ctx);
-        title.setText(expenses == null || expenses.isEmpty() ? "No payments yet" : "Last payments · tap to edit, − to delete");
+        title.setText(expenses == null || expenses.isEmpty() ? "No payments yet"
+                : readOnly ? "Payments this month" : "Last payments · tap to edit, − to delete");
         title.setTextColor(muted);
         title.setTextSize(12);
         title.setPadding(0, UiUtil.dp(ctx, 10), 0, UiUtil.dp(ctx, 2));
@@ -162,7 +174,9 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             LinearLayout row = new LinearLayout(ctx);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setOnClickListener(v -> expenseListener.onClick(e, q.item().name()));
+            if (!readOnly) {
+                row.setOnClickListener(v -> expenseListener.onClick(e, q.item().name()));
+            }
 
             TextView text = new TextView(ctx);
             text.setText(UiUtil.money(e.amountInr) + " · " + e.date
@@ -184,7 +198,9 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
             minus.setBackgroundResource(tv.resourceId);
             minus.setOnClickListener(v -> deleteListener.onClick(e, q.item().name()));
-            row.addView(minus);
+            if (!readOnly) {
+                row.addView(minus);
+            }
             h.history.addView(row);
         }
     }

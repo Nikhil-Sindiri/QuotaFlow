@@ -24,6 +24,10 @@ final class UiUtil {
     private UiUtil() {
     }
 
+    static String monthName(java.time.YearMonth m) {
+        return m.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault()));
+    }
+
     static String money(BigDecimal value) {
         NumberFormat nf = NumberFormat.getNumberInstance(INDIA);
         nf.setMinimumFractionDigits(2);

@@ -1,6 +1,7 @@
 package com.quotaflow.app;
 
 import android.os.Bundle;
+import android.view.View;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import android.widget.ArrayAdapter;
@@ -49,6 +50,10 @@ public class MainActivity extends AppCompatActivity {
     private BudgetRepository repo;
     private ItemAdapter adapter;
     private MonthSummary current;
+    // Null means "the current month", so the view follows the calendar across month ends.
+    private YearMonth viewing;
+    private YearMonth viewedMonth = YearMonth.now();
+    private YearMonth earliestMonth = YearMonth.now();
     private TextView monthLabel;
     private TextView meta;
     private TextView split;
@@ -76,6 +81,9 @@ public class MainActivity extends AppCompatActivity {
         monthLabel = findViewById(R.id.monthLabel);
         meta = findViewById(R.id.meta);
         findViewById(R.id.editIncome).setOnClickListener(v -> showIncomeDialog());
+        findViewById(R.id.prevMonth).setOnClickListener(v -> showMonth(viewedMonth.minusMonths(1)));
+        findViewById(R.id.nextMonth).setOnClickListener(v -> showMonth(viewedMonth.plusMonths(1)));
+        findViewById(R.id.monthPicker).setOnClickListener(v -> showMonthPicker());
         split = findViewById(R.id.split);
         repo = new BudgetRepository(getApplicationContext());
 
@@ -95,7 +103,8 @@ public class MainActivity extends AppCompatActivity {
                 });
         findViewById(R.id.addExpense).setOnClickListener(v -> showAddExpenseDialog());
         findViewById(R.id.addItem).setOnClickListener(v -> showAddItemDialog());
-        findViewById(R.id.statsButton).setOnClickListener(v -> startActivity(new Intent(this, StatsActivity.class)));
+        findViewById(R.id.statsButton).setOnClickListener(v -> startActivity(new Intent(this, StatsActivity.class)
+                        .putExtra("month", viewedMonth.toString())));
         findViewById(R.id.exportButton).setOnClickListener(
                 v -> exportLauncher.launch("quotaflow-backup-" + LocalDate.now() + ".json"));
         findViewById(R.id.importButton).setOnClickListener(v -> confirmImport());
@@ -185,20 +194,79 @@ public class MainActivity extends AppCompatActivity {
     /** Must run on the io executor. */
     private void reload() {
         boolean setup = repo.needsSetup();
-        LocalDate today = LocalDate.now();
-        MonthSummary s = repo.loadSummary(today);
-        Map<String, List<ExpenseEntity>> recent = repo.loadRecentExpenses(5);
+        YearMonth now = YearMonth.now();
+        YearMonth month = viewing == null || !viewing.isBefore(now) ? now : viewing;
+        boolean past = month.isBefore(now);
+        LocalDate day = past ? month.atEndOfMonth() : LocalDate.now();
+        MonthSummary s = repo.loadSummary(day);
+        Map<String, List<ExpenseEntity>> recent = past
+                ? repo.loadMonthExpenses(month) : repo.loadRecentExpenses(5);
+        YearMonth earliest = repo.earliestMonth(now);
         runOnUiThread(() -> {
-            render(today, s, recent);
+            earliestMonth = earliest;
+            viewedMonth = month;
+            render(month, past, s, recent);
             if (setup) {
                 showSetupDialog();
             }
         });
     }
 
-    private void render(LocalDate today, MonthSummary s, Map<String, List<ExpenseEntity>> recent) {
+    private void showMonth(YearMonth month) {
+        YearMonth now = YearMonth.now();
+        if (month.isAfter(now)) {
+            month = now;
+        }
+        if (month.isBefore(earliestMonth)) {
+            month = earliestMonth;
+        }
+        viewing = month.equals(now) ? null : month;
+        io.execute(this::reload);
+    }
+
+    private void showMonthPicker() {
+        YearMonth now = YearMonth.now();
+        android.widget.NumberPicker monthPicker = new android.widget.NumberPicker(this);
+        String[] names = new String[12];
+        for (int i = 0; i < 12; i++) {
+            names[i] = java.time.Month.of(i + 1).getDisplayName(java.time.format.TextStyle.FULL,
+                    java.util.Locale.getDefault());
+        }
+        monthPicker.setMinValue(1);
+        monthPicker.setMaxValue(12);
+        monthPicker.setDisplayedValues(names);
+        monthPicker.setValue(viewedMonth.getMonthValue());
+        android.widget.NumberPicker yearPicker = new android.widget.NumberPicker(this);
+        yearPicker.setMinValue(earliestMonth.getYear());
+        yearPicker.setMaxValue(now.getYear());
+        yearPicker.setValue(viewedMonth.getYear());
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER);
+        row.setPadding(0, UiUtil.dp(this, 16), 0, 0);
+        row.addView(monthPicker);
+        row.addView(yearPicker);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Go to month")
+                .setView(row)
+                .setPositiveButton("Go", (d, w) ->
+                        showMonth(YearMonth.of(yearPicker.getValue(), monthPicker.getValue())))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void render(YearMonth month, boolean past, MonthSummary s, Map<String, List<ExpenseEntity>> recent) {
         current = s;
-        monthLabel.setText(YearMonth.from(today) + " · " + s.remainingDays() + " days left (incl. today)");
+        monthLabel.setText(UiUtil.monthName(month));
+        ((TextView) findViewById(R.id.monthSub)).setText(past
+                ? "Read-only · past month" : s.remainingDays() + " days left (incl. today)");
+        findViewById(R.id.prevMonth).setVisibility(month.isAfter(earliestMonth) ? View.VISIBLE : View.INVISIBLE);
+        findViewById(R.id.nextMonth).setVisibility(past ? View.VISIBLE : View.INVISIBLE);
+        int editable = past ? View.GONE : View.VISIBLE;
+        findViewById(R.id.addExpense).setVisibility(editable);
+        findViewById(R.id.editIncome).setVisibility(editable);
+        findViewById(R.id.addItem).setVisibility(editable);
+        adapter.setReadOnly(past);
         BigDecimal fixed = BigDecimal.ZERO;
         BigDecimal dynamic = BigDecimal.ZERO;
         for (ItemQuota q : s.items()) {

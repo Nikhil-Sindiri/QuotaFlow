@@ -34,13 +34,16 @@ public class StatsActivity extends AppCompatActivity {
         setContentView(R.layout.activity_stats);
         UiUtil.applySystemBarInsets(findViewById(R.id.root));
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
-        toolbar.setTitle("Stats · " + YearMonth.now());
+        YearMonth now = YearMonth.now();
+        String extra = getIntent().getStringExtra("month");
+        YearMonth month = extra == null ? now : YearMonth.parse(extra);
+        toolbar.setTitle("Stats · " + UiUtil.monthName(month));
         toolbar.setNavigationOnClickListener(v -> finish());
         content = findViewById(R.id.content);
 
         BudgetRepository repo = new BudgetRepository(getApplicationContext());
         io.execute(() -> {
-            LocalDate today = LocalDate.now();
+            LocalDate today = month.isBefore(now) ? month.atEndOfMonth() : LocalDate.now();
             MonthStats stats = repo.loadStats(today);
             runOnUiThread(() -> render(stats));
         });

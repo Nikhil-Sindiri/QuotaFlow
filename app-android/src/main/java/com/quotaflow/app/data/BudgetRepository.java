@@ -77,6 +77,27 @@ public class BudgetRepository {
         }
     }
 
+    /** Earliest month with a recorded payment, or {@code fallback} when there are none. */
+    public YearMonth earliestMonth(YearMonth fallback) {
+        YearMonth earliest = fallback;
+        for (ExpenseEntity e : db.expenseDao().getAll()) {
+            YearMonth m = YearMonth.from(e.date);
+            if (m.isBefore(earliest)) {
+                earliest = m;
+            }
+        }
+        return earliest;
+    }
+
+    /** All payments in {@code month}, newest first, keyed by item id. */
+    public Map<String, List<ExpenseEntity>> loadMonthExpenses(YearMonth month) {
+        Map<String, List<ExpenseEntity>> byItem = new LinkedHashMap<>();
+        for (ExpenseEntity e : expenseEntities(month)) {
+            byItem.computeIfAbsent(e.itemId, k -> new ArrayList<>()).add(e);
+        }
+        return byItem;
+    }
+
     public MonthStats loadStats(LocalDate today) {
         List<Expense> expenses = new ArrayList<>();
         for (ExpenseEntity e : expenseEntities(YearMonth.from(today))) {

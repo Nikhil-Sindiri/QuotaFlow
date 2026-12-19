@@ -31,6 +31,11 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 - A month you haven't edited automatically keeps the previous month's income, so you only change it when your pay changes.
 - The green card shows income and the unallocated remainder (income minus all budget quotas).
 
+**Month browsing**
+- The green tile shows the month by name (e.g. December 2026) with ◀ ▶ arrows. Tap the name to jump to any month that has data.
+- Past months are read-only: you see each item's spent, left and that month's payments, and Stats follows the chosen month. Editing and adding are only possible in the current month.
+- The view returns to the current month on its own when a new month starts.
+
 **Single page**
 - Filter the item list with the **All / Fixed / Dynamic** chips above it. There is no three-dot menu. Everything is on the home screen: the Stats, Backup and Restore buttons sit under **+ Add budget item**.
 
@@ -43,7 +48,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 
 **App identity:** the app is named Budgetly and has a gold rupee coin on teal launcher icon (adaptive, with a monochrome variant for themed icons).
 
-**Not built yet:** reminders, browsing previous months, renaming items, moving a payment to another category, CSV export.
+**Not built yet:** reminders, a year overview, renaming items, moving a payment to another category, CSV export.
 
 ## Project layout
 
