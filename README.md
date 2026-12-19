@@ -16,34 +16,29 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 - First launch shows a setup dialog: enter your monthly income, then choose generic starter categories (Rent, Groceries, Transport, ... all at ₹0 for you to fill in), start empty, or restore a backup. No personal data is pre-filled.
 - Add new items (name, monthly quota, Fixed or Dynamic) with the **+ Add budget item** button at the bottom of the home screen.
 - Tap an item to edit its monthly quota or switch it between Fixed and Dynamic. The quota recalculates immediately.
+- Dynamic items have an optional **Penalise next month if overspent** checkbox. When on, overspend from earlier months is deducted from that item's budget this month (underspend never carries). The item card shows the carried amount.
 - Delete an item from its edit dialog (also deletes its payments, after confirmation).
 - Editing an item never touches its recorded payments.
 
 **Expenses**
 - Add an expense to any DYNAMIC item, with an optional note. FIXED items have no amount field.
 - An UNDO snackbar appears right after adding.
-- Each dynamic item card has a small **▾** dropdown showing its last 5 payments. Tap a payment to edit its amount, note or date, or to delete it. There is no separate history page.
+- Each dynamic item card has a small **▾** dropdown showing its last 5 payments. Tap a payment to edit its amount, note or date, or tap the red **−** beside it to delete it (with confirmation). There is no separate history page.
+- All entry dialogs use outlined Material fields with a ₹ prefix, and mark required fields with inline errors.
 
 **Income**
-- Set a global default monthly income and override it for a single month.
-- The home screen shows income and the unallocated remainder.
+- Tap **Edit income** on the green card. The new value applies to the current month.
+- A month you haven't edited automatically keeps the previous month's income, so you only change it when your pay changes.
+- The green card shows income and the unallocated remainder (income minus all budget quotas).
 
-**Assets & commitments** (menu: Assets & commitments)
-- The unallocated amount (income minus all budget quotas) is treated as money for assets, kept separate from the daily quota.
-- Add recurring commitments (RD, SIP, ...) with a planned monthly amount. Shows committed total, remaining buffer (red label if over-committed), paid so far and still pending.
-- Tap a commitment to mark it paid (with the actual amount), unmark it, edit or delete it. Paid status is tracked per month.
-- Included in JSON backup; older backups without commitments still import. Stores only names and amounts, never account or folio numbers.
+**Single page**
+- Filter the item list with the **All / Fixed / Dynamic** chips above it. There is no three-dot menu. Everything is on the home screen: the Stats, Backup and Restore buttons sit under **+ Add budget item**.
 
-**Holdings & net worth** (menu: Holdings & net worth)
-- Track assets manually (RD, FD, mutual funds, gold...) with an asset class (Equity, Debt, Gold, Other), the invested amount and the current value.
-- Shows net worth, total gain or loss (amount and %), and the asset mix by class. Tap a holding to update its value quickly, or edit/delete it.
-- Included in JSON backup. Values are entered by hand; there is no live market data and no account numbers are stored.
-
-**Stats**
+**Stats** (button: Stats)
 - Spent so far, number of expenses, average per day, projected month-end spend, biggest spending day.
 - Dynamic budget verdict (on track or overshoot), per-item spend share, and a last-7-days chart.
 
-**Backup**
+**Backup** (buttons: Backup / Restore)
 - Export all data to JSON and import it back through Android's file picker (Storage Access Framework). Import replaces all current data and validates the file first.
 
 **App identity:** the app is named Budgetly and has a gold rupee coin on teal launcher icon (adaptive, with a monochrome variant for themed icons).
@@ -54,7 +49,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 
 | Module | Contents |
 |---|---|
-| `core-quota` | Pure Java: quota math, stats, JSON backup codec, JUnit 5 tests (54). Needs no Android SDK. |
+| `core-quota` | Pure Java: quota math, stats, JSON backup codec, JUnit 5 tests. Needs no Android SDK. |
 | `app-android` | Android app: Room database, Material 3 XML UI. |
 
 The `pom.xml` and `src/` in the root are a leftover IntelliJ Maven skeleton and are not used.
