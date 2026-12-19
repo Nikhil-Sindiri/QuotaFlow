@@ -11,7 +11,7 @@
     <item
         android:id="@+id/action_history"
         android:showAsAction="never"
-        android:title="This month's expenses" />
+        android:title="Expense history" />
     <item
         android:id="@+id/action_month_income"
         android:showAsAction="never"

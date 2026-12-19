@@ -91,6 +91,10 @@ public class BudgetRepository {
         return db.expenseDao().insert(ExpenseEntity.create(itemId, date, amountInr, note));
     }
 
+    public void updateExpense(ExpenseEntity expense) {
+        db.expenseDao().update(expense);
+    }
+
     public void deleteExpense(long expenseId) {
         db.expenseDao().deleteById(expenseId);
     }

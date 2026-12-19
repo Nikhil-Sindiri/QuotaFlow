@@ -3,6 +3,7 @@ package com.quotaflow.app.data;
 import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.Query;
+import androidx.room.Update;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -10,6 +11,9 @@ import java.util.List;
 public interface ExpenseDao {
     @Insert
     long insert(ExpenseEntity expense);
+
+    @Update
+    void update(ExpenseEntity expense);
 
     @Insert
     void insertAll(List<ExpenseEntity> expenses);
