@@ -66,6 +66,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        UiUtil.applySystemBarInsets(findViewById(R.id.root));
+        setSupportActionBar(findViewById(R.id.toolbar));
         monthLabel = findViewById(R.id.monthLabel);
         daily = findViewById(R.id.daily);
         todayLeft = findViewById(R.id.todayLeft);
@@ -193,7 +195,16 @@ public class MainActivity extends AppCompatActivity {
         if (current == null) {
             return;
         }
-        List<ItemQuota> items = current.items();
+        List<ItemQuota> items = new ArrayList<>();
+        for (ItemQuota q : current.items()) {
+            if (q.item().mode() == BudgetMode.DYNAMIC) {
+                items.add(q);
+            }
+        }
+        if (items.isEmpty()) {
+            Toast.makeText(this, "No dynamic items to add expenses to", Toast.LENGTH_SHORT).show();
+            return;
+        }
         List<String> names = new ArrayList<>();
         for (ItemQuota q : items) {
             names.add(q.item().name());

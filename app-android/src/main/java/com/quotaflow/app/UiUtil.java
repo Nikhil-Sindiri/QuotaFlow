@@ -2,6 +2,10 @@ package com.quotaflow.app;
 
 import android.content.Context;
 import android.text.InputType;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import android.widget.EditText;
 import java.math.BigDecimal;
 import java.text.NumberFormat;
@@ -22,6 +26,16 @@ final class UiUtil {
 
     static int dp(Context context, int dp) {
         return Math.round(dp * context.getResources().getDisplayMetrics().density);
+    }
+
+    /** Pads the root view by the system bars so content doesn't draw under the status/navigation bars. */
+    static void applySystemBarInsets(View root) {
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets bars = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
     }
 
     static EditText decimalField(Context context, String hint, String initial) {

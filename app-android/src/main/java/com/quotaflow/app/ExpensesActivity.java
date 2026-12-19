@@ -9,6 +9,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import com.google.android.material.appbar.MaterialToolbar;
 import com.quotaflow.app.data.BudgetRepository;
 import com.quotaflow.app.data.ExpenseEntity;
 import com.quotaflow.core.BudgetItem;
@@ -34,8 +35,12 @@ public class ExpensesActivity extends AppCompatActivity {
         setTitle("Expenses · " + YearMonth.now());
         repo = new BudgetRepository(getApplicationContext());
 
-        ListView list = new ListView(this);
-        setContentView(list);
+        setContentView(R.layout.activity_expenses);
+        UiUtil.applySystemBarInsets(findViewById(R.id.root));
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        toolbar.setTitle("Expenses · " + YearMonth.now());
+        toolbar.setNavigationOnClickListener(v -> finish());
+        ListView list = findViewById(R.id.list);
         adapter = new ArrayAdapter<ExpenseEntity>(this, android.R.layout.simple_list_item_2, android.R.id.text1, rows) {
             @NonNull
             @Override

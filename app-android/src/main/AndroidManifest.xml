@@ -3,7 +3,7 @@
     <application
         android:allowBackup="false"
         android:label="QuotaFlow"
-        android:theme="@style/Theme.AppCompat.DayNight.DarkActionBar">
+        android:theme="@style/Theme.QuotaFlow">
         <activity
             android:name=".MainActivity"
             android:exported="true">
