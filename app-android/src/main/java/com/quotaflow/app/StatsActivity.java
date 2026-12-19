@@ -100,16 +100,21 @@ public class StatsActivity extends AppCompatActivity {
         }
 
         LinearLayout daily = card(false);
-        daily.addView(label("DAILY DYNAMIC SPENDING", true));
-        int overDays = 0;
-        for (DaySpend d : s.dailyDynamic()) {
-            if (d.spentInr().compareTo(s.dailyQuotaInr()) > 0) {
-                overDays++;
+        daily.addView(label("WEEKLY DYNAMIC SPENDING", true));
+        List<WeeklyChartView.Week> weeks = WeeklyChartView.weeks(s.dailyDynamic(), s.dailyQuotaInr(), month.lengthOfMonth());
+        int overWeeks = 0;
+        for (WeeklyChartView.Week w : weeks) {
+            if (w.isOver()) {
+                overWeeks++;
             }
         }
-        daily.addView(line("Even daily allowance (dashed)", UiUtil.money(s.dailyQuotaInr())));
-        daily.addView(line("Days over it", overDays + " of " + s.dailyDynamic().size()));
-        daily.addView(new DailyChartView(this, s.dailyDynamic(), s.dailyQuotaInr()));
+        daily.addView(label(overWeeks == 0 ? "Within your weekly allowance so far."
+                : "Over your weekly allowance in " + overWeeks + " of " + weeks.size()
+                        + (weeks.size() == 1 ? " week." : " weeks."), false));
+        daily.addView(new WeeklyChartView(this, weeks));
+        TextView note = label("Dashed mark = allowance for that week (" + UiUtil.money(s.dailyQuotaInr()) + "/day)", false);
+        note.setTextSize(11);
+        daily.addView(note);
 
         LinearLayout over = card(false);
         over.addView(label("OVERSPEND REPORT", true));

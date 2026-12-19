@@ -42,7 +42,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 **Stats** (button: Stats; follows the month you are viewing)
 - Spent so far, number of expenses, average per day, biggest spending day, and Dynamic spent vs budget.
 - **By item:** ranked spend with share bars, plus how each item compares with the previous month.
-- **Daily dynamic spending:** one bar per day against a dashed line for the even daily allowance (Dynamic budget / days in month). Days over the line are red.
+- **Weekly dynamic spending:** one labelled bar per week (days 1-7, 8-14, ...) with a dashed mark for that week's allowance (Dynamic budget / days in month, times the days in the week). Weeks over it are red.
 - **Overspend report:** which Dynamic items went over their monthly budget, in how many months, by how much in total, and how many of those you penalised.
 
 **Backup** (buttons: Backup / Restore)
