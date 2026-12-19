@@ -18,9 +18,6 @@
             android:name=".StatsActivity"
             android:exported="false" />
         <activity
-            android:name=".ExpensesActivity"
-            android:exported="false" />
-        <activity
             android:name=".CommitmentsActivity"
             android:exported="false" />
         <activity

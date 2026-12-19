@@ -14,7 +14,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 
 **Budget items**
 - First launch shows a setup dialog: enter your monthly income, then choose generic starter categories (Rent, Groceries, Transport, ... all at ₹0 for you to fill in), start empty, or restore a backup. No personal data is pre-filled.
-- Add new items (name, monthly quota, Fixed or Dynamic) from the menu: **Add budget item**.
+- Add new items (name, monthly quota, Fixed or Dynamic) with the **+ Add budget item** button at the bottom of the home screen.
 - Tap an item to edit its monthly quota or switch it between Fixed and Dynamic. The quota recalculates immediately.
 - Delete an item from its edit dialog (also deletes its payments, after confirmation).
 - Editing an item never touches its recorded payments.
@@ -22,7 +22,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 **Expenses**
 - Add an expense to any DYNAMIC item, with an optional note. FIXED items have no amount field.
 - An UNDO snackbar appears right after adding.
-- **Expense history** shows this month's payments grouped by category with totals. Tap a payment to edit its amount, note or date, or to delete it.
+- Each dynamic item card has a small **▾** dropdown showing its last 5 payments. Tap a payment to edit its amount, note or date, or to delete it. There is no separate history page.
 
 **Income**
 - Set a global default monthly income and override it for a single month.

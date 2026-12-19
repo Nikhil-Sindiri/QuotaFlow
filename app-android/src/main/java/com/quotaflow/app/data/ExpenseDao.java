@@ -27,6 +27,9 @@ public interface ExpenseDao {
     @Query("DELETE FROM expenses WHERE id = :id")
     void deleteById(long id);
 
+    @Query("SELECT * FROM expenses WHERE itemId = :itemId ORDER BY date DESC, id DESC LIMIT :limit")
+    List<ExpenseEntity> recentForItem(String itemId, int limit);
+
     /** Inclusive start, exclusive end. */
     @Query("SELECT * FROM expenses WHERE date >= :start AND date < :endExclusive ORDER BY date DESC, id DESC")
     List<ExpenseEntity> inRange(LocalDate start, LocalDate endExclusive);

@@ -91,7 +91,7 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="20dp"
         android:layout_marginBottom="4dp"
-        android:text="Tap an item to edit its budget"
+        android:text="Tap an item to edit its budget · ▾ shows its last payments"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="12sp" />
 
@@ -102,4 +102,13 @@
         android:layout_weight="1"
         android:clipToPadding="false"
         android:paddingBottom="8dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/addItem"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="8dp"
+        android:text="+ Add budget item" />
 </LinearLayout>

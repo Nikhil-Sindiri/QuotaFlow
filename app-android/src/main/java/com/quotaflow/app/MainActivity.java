@@ -36,6 +36,10 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import android.app.DatePickerDialog;
+import android.widget.Button;
+import com.quotaflow.app.data.ExpenseEntity;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -79,11 +83,13 @@ public class MainActivity extends AppCompatActivity {
         split = findViewById(R.id.split);
         repo = new BudgetRepository(getApplicationContext());
 
-        adapter = new ItemAdapter((q, position) -> showEditItemDialog(q.item(), position));
+        adapter = new ItemAdapter((q, position) -> showEditItemDialog(q.item(), position),
+                this::showExpenseActions);
         RecyclerView list = findViewById(R.id.items);
         list.setLayoutManager(new LinearLayoutManager(this));
         list.setAdapter(adapter);
         findViewById(R.id.addExpense).setOnClickListener(v -> showAddExpenseDialog());
+        findViewById(R.id.addItem).setOnClickListener(v -> showAddItemDialog());
 
         io.execute(this::reload);
     }
@@ -128,16 +134,12 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
-        if (id == R.id.action_add_item) {
-            showAddItemDialog();
-        } else if (id == R.id.action_assets) {
+        if (id == R.id.action_assets) {
             startActivity(new Intent(this, CommitmentsActivity.class));
         } else if (id == R.id.action_holdings) {
             startActivity(new Intent(this, HoldingsActivity.class));
         } else if (id == R.id.action_stats) {
             startActivity(new Intent(this, StatsActivity.class));
-        } else if (id == R.id.action_history) {
-            startActivity(new Intent(this, ExpensesActivity.class));
         } else if (id == R.id.action_month_income) {
             showIncomeDialog(true);
         } else if (id == R.id.action_default_income) {
@@ -201,15 +203,16 @@ public class MainActivity extends AppCompatActivity {
         boolean setup = repo.needsSetup();
         LocalDate today = LocalDate.now();
         MonthSummary s = repo.loadSummary(today);
+        Map<String, List<ExpenseEntity>> recent = repo.loadRecentExpenses(5);
         runOnUiThread(() -> {
-            render(today, s);
+            render(today, s, recent);
             if (setup) {
                 showSetupDialog();
             }
         });
     }
 
-    private void render(LocalDate today, MonthSummary s) {
+    private void render(LocalDate today, MonthSummary s, Map<String, List<ExpenseEntity>> recent) {
         current = s;
         monthLabel.setText(YearMonth.from(today) + " · " + s.remainingDays() + " days left (incl. today)");
         daily.setText("Daily quota " + UiUtil.money(s.dailyQuotaInr()));
@@ -226,9 +229,9 @@ public class MainActivity extends AppCompatActivity {
         split.setText("Fixed " + UiUtil.money(fixed) + "/mo · Dynamic " + UiUtil.money(dynamic) + "/mo");
         meta.setText("Income " + UiUtil.money(s.incomeInr())
                 + " · unallocated " + UiUtil.money(s.unallocatedInr()));
-        adapter.submit(s.items());
+        adapter.submit(s.items(), recent);
         if (s.items().isEmpty()) {
-            split.setText("No budget items yet. Menu → Add budget item.");
+            split.setText("No budget items yet. Tap "+ Add budget item" below.");
         }
     }
 
@@ -374,6 +377,47 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("Delete", (d, w) -> runThenReload(() -> repo.deleteItem(item.id())))
                 .setNegativeButton("Keep", null)
                 .show();
+    }
+
+    private void showExpenseActions(ExpenseEntity e, String itemName) {
+        new AlertDialog.Builder(this)
+                .setTitle(UiUtil.money(e.amountInr) + " · " + itemName)
+                .setMessage(e.date.toString())
+                .setPositiveButton("Edit", (d, w) -> showEditExpenseDialog(e))
+                .setNegativeButton("Delete", (d, w) -> runThenReload(() -> repo.deleteExpense(e.id)))
+                .setNeutralButton("Cancel", null)
+                .show();
+    }
+
+    private void showEditExpenseDialog(ExpenseEntity e) {
+        EditText amount = UiUtil.decimalField(this, "Amount (₹) *", e.amountInr.toPlainString());
+        EditText note = new EditText(this);
+        note.setHint("Note (optional)");
+        note.setText(e.note == null ? "" : e.note);
+        LocalDate[] date = {e.date};
+        Button dateButton = new Button(this);
+        dateButton.setText(date[0].toString());
+        dateButton.setOnClickListener(v -> new DatePickerDialog(this, (picker, y, m, d) -> {
+            date[0] = LocalDate.of(y, m + 1, d);
+            dateButton.setText(date[0].toString());
+        }, date[0].getYear(), date[0].getMonthValue() - 1, date[0].getDayOfMonth()).show());
+
+        UiUtil.showValidated(new AlertDialog.Builder(this)
+                .setTitle("Edit payment")
+                .setView(form(amount, note, dateButton))
+                .setPositiveButton("Save", null)
+                .setNegativeButton("Cancel", null), () -> {
+                    BigDecimal value = UiUtil.requiredAmount(amount, false);
+                    if (value == null) {
+                        return false;
+                    }
+                    String text = note.getText().toString().trim();
+                    e.amountInr = value;
+                    e.note = text.isEmpty() ? null : text;
+                    e.date = date[0];
+                    runThenReload(() -> repo.updateExpense(e));
+                    return true;
+                });
     }
 
     private void showIncomeDialog(boolean forThisMonth) {

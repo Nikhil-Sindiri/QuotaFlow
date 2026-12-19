@@ -95,6 +95,15 @@ public class BudgetRepository {
         return settings != null ? settings.defaultIncomeInr : BigDecimal.ZERO;
     }
 
+    /** The latest {@code limit} expenses of every item, newest first, keyed by item id. */
+    public Map<String, List<ExpenseEntity>> loadRecentExpenses(int limit) {
+        Map<String, List<ExpenseEntity>> recent = new LinkedHashMap<>();
+        for (BudgetItemEntity item : db.budgetItemDao().getAll()) {
+            recent.put(item.id, db.expenseDao().recentForItem(item.id, limit));
+        }
+        return recent;
+    }
+
     public long addExpense(String itemId, LocalDate date, BigDecimal amountInr, String note) {
         return db.expenseDao().insert(ExpenseEntity.create(itemId, date, amountInr, note));
     }

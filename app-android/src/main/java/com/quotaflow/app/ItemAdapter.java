@@ -3,33 +3,48 @@ package com.quotaflow.app;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.quotaflow.app.data.ExpenseEntity;
 import com.quotaflow.core.BudgetMode;
 import com.quotaflow.core.ItemQuota;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
     interface OnItemClick {
         void onClick(ItemQuota quota, int position);
     }
 
-    private final List<ItemQuota> data = new ArrayList<>();
-    private final OnItemClick listener;
-
-    ItemAdapter(OnItemClick listener) {
-        this.listener = listener;
+    interface OnExpenseClick {
+        void onClick(ExpenseEntity expense, String itemName);
     }
 
-    void submit(List<ItemQuota> items) {
+    private final List<ItemQuota> data = new ArrayList<>();
+    private final Map<String, List<ExpenseEntity>> recent = new java.util.HashMap<>();
+    private final Set<String> expanded = new HashSet<>();
+    private final OnItemClick listener;
+    private final OnExpenseClick expenseListener;
+
+    ItemAdapter(OnItemClick listener, OnExpenseClick expenseListener) {
+        this.listener = listener;
+        this.expenseListener = expenseListener;
+    }
+
+    void submit(List<ItemQuota> items, Map<String, List<ExpenseEntity>> recentExpenses) {
         data.clear();
         data.addAll(items);
+        recent.clear();
+        recent.putAll(recentExpenses);
         notifyDataSetChanged();
     }
 
@@ -73,6 +88,45 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             h.progress.setProgressCompat(percent, false);
         }
         h.itemView.setOnClickListener(v -> listener.onClick(q, h.getBindingAdapterPosition()));
+
+        // Fixed items have no payments to show.
+        h.toggle.setVisibility(dynamic ? View.VISIBLE : View.GONE);
+        boolean open = dynamic && expanded.contains(q.item().id());
+        h.toggle.setText(open ? "▴" : "▾");
+        h.toggle.setOnClickListener(v -> {
+            if (!expanded.remove(q.item().id())) {
+                expanded.add(q.item().id());
+            }
+            notifyItemChanged(h.getBindingAdapterPosition());
+        });
+        h.history.setVisibility(open ? View.VISIBLE : View.GONE);
+        h.history.removeAllViews();
+        if (open) {
+            bindHistory(h, q, muted);
+        }
+    }
+
+    private void bindHistory(Holder h, ItemQuota q, int muted) {
+        android.content.Context ctx = h.itemView.getContext();
+        List<ExpenseEntity> expenses = recent.get(q.item().id());
+        TextView title = new TextView(ctx);
+        title.setText(expenses == null || expenses.isEmpty() ? "No payments yet" : "Last payments (tap to edit)");
+        title.setTextColor(muted);
+        title.setTextSize(12);
+        title.setPadding(0, UiUtil.dp(ctx, 10), 0, UiUtil.dp(ctx, 2));
+        h.history.addView(title);
+        if (expenses == null) {
+            return;
+        }
+        for (ExpenseEntity e : expenses) {
+            TextView row = new TextView(ctx);
+            row.setText(UiUtil.money(e.amountInr) + " · " + e.date
+                    + (e.note == null || e.note.isEmpty() ? "" : " · " + e.note));
+            row.setTextSize(14);
+            row.setPadding(0, UiUtil.dp(ctx, 8), 0, UiUtil.dp(ctx, 8));
+            row.setOnClickListener(v -> expenseListener.onClick(e, q.item().name()));
+            h.history.addView(row);
+        }
     }
 
     @Override
@@ -85,6 +139,8 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         final TextView detail;
         final TextView daily;
         final LinearProgressIndicator progress;
+        final TextView toggle;
+        final LinearLayout history;
 
         Holder(View v) {
             super(v);
@@ -92,6 +148,8 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             detail = v.findViewById(R.id.itemDetail);
             daily = v.findViewById(R.id.itemDaily);
             progress = v.findViewById(R.id.itemProgress);
+            toggle = v.findViewById(R.id.itemToggle);
+            history = v.findViewById(R.id.itemHistory);
         }
     }
 }
