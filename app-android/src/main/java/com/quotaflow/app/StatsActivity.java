@@ -78,8 +78,9 @@ public class StatsActivity extends AppCompatActivity {
                 + " / " + UiUtil.money(s.dynamicBudgetInr())));
         boolean over = s.projectedDynamicOverInr().signum() > 0;
         TextView verdict = label(over
-                ? "On this pace you'll overshoot by " + UiUtil.money(s.projectedDynamicOverInr())
-                : "On this pace you'll finish " + UiUtil.money(s.projectedDynamicOverInr().negate()) + " under",
+                ? "At this pace you'll overshoot your dynamic budget by " + UiUtil.money(s.projectedDynamicOverInr())
+                : "At this pace you'll finish " + UiUtil.money(s.projectedDynamicOverInr().negate())
+                        + " under your dynamic budget",
                 false);
         verdict.setTextColor(MaterialColors.getColor(verdict, over
                 ? com.google.android.material.R.attr.colorError
