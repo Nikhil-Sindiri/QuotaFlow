@@ -14,7 +14,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
                 BudgetItemEntity.class,
                 ExpenseEntity.class,
                 MonthIncomeEntity.class,
-                AppSettingsEntity.class
+                AppSettingsEntity.class,
+                PenaltyEntity.class
         },
         version = 5,
         exportSchema = false)
@@ -31,14 +32,16 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
-    /** Drops the removed assets, commitments and holdings features' tables. */
+    /** Adds per-month "penalise next month" markers. */
     static final Migration MIGRATION_4_5 = new Migration(4, 5) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
-            db.execSQL("ALTER TABLE `budget_items` ADD COLUMN `penalizeOverspend` INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("CREATE TABLE IF NOT EXISTS `penalties` (`itemId` TEXT NOT NULL, `month` TEXT NOT NULL, "
+                    + "PRIMARY KEY(`itemId`, `month`))");
         }
     };
 
+    /** Drops the removed assets, commitments and holdings features' tables. */
     static final Migration MIGRATION_3_4 = new Migration(3, 4) {
         @Override
         public void migrate(@NonNull SupportSQLiteDatabase db) {
@@ -65,6 +68,8 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract ExpenseDao expenseDao();
 
     public abstract SettingsDao settingsDao();
+
+    public abstract PenaltyDao penaltyDao();
 
     public static AppDatabase get(Context context) {
         if (instance == null) {

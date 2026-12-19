@@ -189,31 +189,41 @@ class QuotaCalculatorTest {
     }
 
     @Test
-    void penalizedOverspendReducesNextMonthOnly() {
-        BudgetItem plain = new BudgetItem("p", "P", bd("3600"), BudgetMode.DYNAMIC, false);
-        BudgetItem penalised = plain.withPenalizeOverspend(true);
+    void penalisedOverspendReducesNextMonthOnly() {
+        BudgetItem item = new BudgetItem("p", "P", bd("3600"), BudgetMode.DYNAMIC);
         List<Expense> jan = List.of(new Expense("p", LocalDate.of(2026, 1, 10), bd("4000")));
         LocalDate feb = LocalDate.of(2026, 2, 1);
+        java.util.Set<Penalty> pen = java.util.Set.of(new Penalty("p", java.time.YearMonth.of(2026, 1)));
 
-        ItemQuota a = QuotaCalculator.summarize(bd("10000"), List.of(plain), jan, feb).items().get(0);
-        ItemQuota b = QuotaCalculator.summarize(bd("10000"), List.of(penalised), jan, feb).items().get(0);
+        ItemQuota without = QuotaCalculator.summarize(bd("10000"), List.of(item), jan, feb).items().get(0);
+        ItemQuota with = QuotaCalculator.summarize(bd("10000"), List.of(item), jan, feb, pen).items().get(0);
 
-        assertEquals(0, a.remainingInr().compareTo(bd("3600")));
-        assertEquals(0, b.carriedOverInr().compareTo(bd("400")));
-        assertEquals(0, b.remainingInr().compareTo(bd("3200")));
+        assertEquals(0, without.remainingInr().compareTo(bd("3600")));
+        assertEquals(0, with.carriedOverInr().compareTo(bd("400")));
+        assertEquals(0, with.remainingInr().compareTo(bd("3200")));
     }
 
     @Test
-    void underspendDoesNotCarryAndOverspendChainsAcrossMonths() {
-        BudgetItem item = new BudgetItem("p", "P", bd("1000"), BudgetMode.DYNAMIC, true);
+    void carryChainsOnlyThroughPenalisedMonthsAndUnderspendNeverCarries() {
+        BudgetItem item = new BudgetItem("p", "P", bd("1000"), BudgetMode.DYNAMIC);
         List<Expense> ex = List.of(
                 new Expense("p", LocalDate.of(2026, 1, 5), bd("1500")),
                 new Expense("p", LocalDate.of(2026, 2, 5), bd("1000")));
-        ItemQuota mar = QuotaCalculator.summarize(bd("5000"), List.of(item), ex, LocalDate.of(2026, 3, 1)).items().get(0);
-        assertEquals(0, mar.carriedOverInr().compareTo(bd("500")));
+        LocalDate mar = LocalDate.of(2026, 3, 1);
+        java.time.YearMonth jan = java.time.YearMonth.of(2026, 1);
+        java.time.YearMonth feb = java.time.YearMonth.of(2026, 2);
+
+        java.util.Set<Penalty> both = java.util.Set.of(new Penalty("p", jan), new Penalty("p", feb));
+        assertEquals(0, QuotaCalculator.summarize(bd("5000"), List.of(item), ex, mar, both)
+                .items().get(0).carriedOverInr().compareTo(bd("500")));
+
+        java.util.Set<Penalty> janOnly = java.util.Set.of(new Penalty("p", jan));
+        assertEquals(0, QuotaCalculator.summarize(bd("5000"), List.of(item), ex, mar, janOnly)
+                .items().get(0).carriedOverInr().signum());
 
         List<Expense> under = List.of(new Expense("p", LocalDate.of(2026, 1, 5), bd("200")));
-        ItemQuota feb = QuotaCalculator.summarize(bd("5000"), List.of(item), under, LocalDate.of(2026, 2, 1)).items().get(0);
-        assertEquals(0, feb.carriedOverInr().signum());
+        java.util.Set<Penalty> pen = java.util.Set.of(new Penalty("p", jan));
+        assertEquals(0, QuotaCalculator.summarize(bd("5000"), List.of(item), under, LocalDate.of(2026, 2, 1), pen)
+                .items().get(0).carriedOverInr().signum());
     }
 }

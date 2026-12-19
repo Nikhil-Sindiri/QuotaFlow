@@ -41,7 +41,6 @@ public final class BackupCodec {
             o.addProperty("name", item.name());
             o.addProperty("monthlyQuotaInr", item.monthlyQuotaInr());
             o.addProperty("mode", item.mode().name());
-            o.addProperty("penalizeOverspend", item.penalizeOverspend());
             items.add(o);
         }
         root.add("items", items);
@@ -58,6 +57,15 @@ public final class BackupCodec {
             expenses.add(o);
         }
         root.add("expenses", expenses);
+
+        JsonArray penalties = new JsonArray();
+        for (Penalty pen : data.penalties()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("itemId", pen.itemId());
+            o.addProperty("month", pen.month().toString());
+            penalties.add(o);
+        }
+        root.add("penalties", penalties);
 
         return new GsonBuilder().setPrettyPrinting().create().toJson(root);
     }
@@ -90,8 +98,7 @@ public final class BackupCodec {
                     throw new BackupFormatException("Missing or duplicate item id: '" + id + "'");
                 }
                 items.add(new BudgetItem(id, string(o, "name"), amount(o, "monthlyQuotaInr"),
-                        BudgetMode.valueOf(string(o, "mode")),
-                        o.has("penalizeOverspend") && o.get("penalizeOverspend").getAsBoolean()));
+                        BudgetMode.valueOf(string(o, "mode"))));
             }
 
             List<BackupExpense> expenses = new ArrayList<>();
@@ -106,7 +113,18 @@ public final class BackupCodec {
                         amount(o, "amountInr"), note));
             }
 
-            return new BackupData(defaultIncome, monthIncomes, items, expenses);
+            List<Penalty> penalties = new ArrayList<>();
+            if (root.has("penalties") && root.get("penalties").isJsonArray()) {
+                for (JsonElement el : root.getAsJsonArray("penalties")) {
+                    JsonObject o = el.getAsJsonObject();
+                    String itemId = string(o, "itemId");
+                    if (!ids.contains(itemId)) {
+                        throw new BackupFormatException("Penalty references unknown item: " + itemId);
+                    }
+                    penalties.add(new Penalty(itemId, java.time.YearMonth.parse(string(o, "month"))));
+                }
+            }
+            return new BackupData(defaultIncome, monthIncomes, items, expenses, penalties);
         } catch (BackupFormatException e) {
             throw e;
         } catch (JsonParseException | IllegalStateException | ClassCastException

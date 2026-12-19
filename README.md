@@ -16,7 +16,7 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 - First launch shows a setup dialog: enter your monthly income, then choose generic starter categories (Rent, Groceries, Transport, ... all at ₹0 for you to fill in), start empty, or restore a backup. No personal data is pre-filled.
 - Add new items (name, monthly quota, Fixed or Dynamic) with the **+ Add budget item** button at the bottom of the home screen.
 - Tap an item to edit its monthly quota or switch it between Fixed and Dynamic. The quota recalculates immediately.
-- Dynamic items have an optional **Penalise next month if overspent** checkbox. When on, overspend from earlier months is deducted from that item's budget this month (underspend never carries). The item card shows the carried amount.
+- When a Dynamic item is overspent, its card grows a **Penalise next month** button. Tap it to deduct this month's overspend from that item's budget next month; tap again to undo. Underspend never carries, and the card shows any amount carried in.
 - Delete an item from its edit dialog (also deletes its payments, after confirmation).
 - Editing an item never touches its recorded payments.
 

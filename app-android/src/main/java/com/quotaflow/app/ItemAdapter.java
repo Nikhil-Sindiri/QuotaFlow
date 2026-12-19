@@ -38,8 +38,15 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
     private final OnItemClick listener;
     private final OnExpenseClick expenseListener;
     private final OnExpenseClick deleteListener;
+    private final OnPenalizeToggle penalizeListener;
 
-    ItemAdapter(OnItemClick listener, OnExpenseClick expenseListener, OnExpenseClick deleteListener) {
+    interface OnPenalizeToggle {
+        void onToggle(ItemQuota quota, boolean penalize);
+    }
+
+    ItemAdapter(OnItemClick listener, OnExpenseClick expenseListener, OnExpenseClick deleteListener,
+                OnPenalizeToggle penalizeListener) {
+        this.penalizeListener = penalizeListener;
         this.listener = listener;
         this.expenseListener = expenseListener;
         this.deleteListener = deleteListener;
@@ -114,6 +121,12 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             h.progress.setIndicatorColor(q.isOverspent() ? error : primary);
             h.progress.setProgressCompat(percent, false);
         }
+        // The tile grows to offer the penalty only while it applies (or to undo one already set).
+        boolean offer = dynamic && (q.isOverspent() || q.penalizedThisMonth());
+        h.penalize.setVisibility(offer ? View.VISIBLE : View.GONE);
+        h.penalize.setText(q.penalizedThisMonth()
+                ? "Penalising next month · tap to undo" : "Penalise next month");
+        h.penalize.setOnClickListener(v -> penalizeListener.onToggle(q, !q.penalizedThisMonth()));
         h.itemView.setOnClickListener(v -> listener.onClick(q, dataIndex));
 
         // Fixed items have no payments to show.
@@ -187,6 +200,7 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         final TextView daily;
         final LinearProgressIndicator progress;
         final TextView toggle;
+        final com.google.android.material.button.MaterialButton penalize;
         final LinearLayout history;
 
         Holder(View v) {
@@ -196,6 +210,7 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             daily = v.findViewById(R.id.itemDaily);
             progress = v.findViewById(R.id.itemProgress);
             toggle = v.findViewById(R.id.itemToggle);
+            penalize = v.findViewById(R.id.itemPenalize);
             history = v.findViewById(R.id.itemHistory);
         }
     }

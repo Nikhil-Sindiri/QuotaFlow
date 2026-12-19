@@ -14,7 +14,14 @@ public record BackupData(
         BigDecimal defaultIncomeInr,
         Map<String, BigDecimal> monthIncomes,
         List<BudgetItem> items,
-        List<BackupExpense> expenses) {
+        List<BackupExpense> expenses,
+        List<Penalty> penalties) {
+
+    public BackupData(BigDecimal defaultIncomeInr, Map<String, BigDecimal> monthIncomes,
+                      List<BudgetItem> items, List<BackupExpense> expenses) {
+        this(defaultIncomeInr, monthIncomes, items, expenses, List.of());
+    }
+
 
     public record BackupExpense(String itemId, LocalDate date, BigDecimal amountInr, String note) {
     }

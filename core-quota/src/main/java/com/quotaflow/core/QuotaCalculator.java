@@ -22,6 +22,13 @@ public final class QuotaCalculator {
 
     public static MonthSummary summarize(BigDecimal incomeInr, List<BudgetItem> items,
                                          List<Expense> expenses, LocalDate today) {
+        return summarize(incomeInr, items, expenses, today, java.util.Set.of());
+    }
+
+    /** {@code expenses} may span several months; {@code penalties} lists overspends to roll into the next month. */
+    public static MonthSummary summarize(BigDecimal incomeInr, List<BudgetItem> items,
+                                         List<Expense> expenses, LocalDate today,
+                                         java.util.Set<Penalty> penalties) {
         YearMonth month = YearMonth.from(today);
         int days = remainingDays(today);
         BigDecimal daysBd = BigDecimal.valueOf(days);
@@ -42,8 +49,8 @@ public final class QuotaCalculator {
                     }
                 }
             }
-            BigDecimal carried = item.mode() == BudgetMode.DYNAMIC && item.penalizeOverspend()
-                    ? carriedOverspend(item, expenses, month) : BigDecimal.ZERO;
+            BigDecimal carried = item.mode() == BudgetMode.DYNAMIC
+                    ? carriedOverspend(item, expenses, penalties, month) : BigDecimal.ZERO;
             BigDecimal remaining = item.monthlyQuotaInr().subtract(carried).subtract(spent);
             BigDecimal daily = BigDecimal.ZERO;
             BigDecimal todayLeft = BigDecimal.ZERO;
@@ -57,15 +64,20 @@ public final class QuotaCalculator {
             allocated = allocated.add(item.monthlyQuotaInr());
             dailyTotal = dailyTotal.add(daily);
             todayLeftTotal = todayLeftTotal.add(todayLeft);
-            results.add(new ItemQuota(item, spent, remaining, daily, todayLeft, carried));
+            results.add(new ItemQuota(item, spent, remaining, daily, todayLeft, carried,
+                    penalties.contains(new Penalty(item.id(), month))));
         }
         return new MonthSummary(days, incomeInr, incomeInr.subtract(allocated),
                 dailyTotal, todayLeftTotal, List.copyOf(results));
     }
 
-    /** Overspend rolled forward month by month from the item's first expense up to (not including) {@code month}. */
-    static BigDecimal carriedOverspend(BudgetItem item, List<Expense> expenses, YearMonth month) {
-        java.util.Map<YearMonth, BigDecimal> byMonth = new java.util.TreeMap<>();
+    /**
+     * Overspend carried into {@code month}: for each earlier month the user penalised, whatever
+     * was spent beyond the quota (plus any overspend carried into that month) moves to the next one.
+     */
+    static BigDecimal carriedOverspend(BudgetItem item, List<Expense> expenses,
+                                       java.util.Set<Penalty> penalties, YearMonth month) {
+        java.util.TreeMap<YearMonth, BigDecimal> byMonth = new java.util.TreeMap<>();
         for (Expense e : expenses) {
             YearMonth m = YearMonth.from(e.date());
             if (e.itemId().equals(item.id()) && m.isBefore(month)) {
@@ -73,10 +85,11 @@ public final class QuotaCalculator {
             }
         }
         BigDecimal carry = BigDecimal.ZERO;
-        YearMonth cursor = byMonth.isEmpty() ? month : ((java.util.TreeMap<YearMonth, BigDecimal>) byMonth).firstKey();
+        YearMonth cursor = byMonth.isEmpty() ? month : byMonth.firstKey();
         while (cursor.isBefore(month)) {
-            BigDecimal spent = byMonth.getOrDefault(cursor, BigDecimal.ZERO);
-            carry = spent.add(carry).subtract(item.monthlyQuotaInr()).max(BigDecimal.ZERO);
+            BigDecimal over = byMonth.getOrDefault(cursor, BigDecimal.ZERO)
+                    .add(carry).subtract(item.monthlyQuotaInr()).max(BigDecimal.ZERO);
+            carry = penalties.contains(new Penalty(item.id(), cursor)) ? over : BigDecimal.ZERO;
             cursor = cursor.plusMonths(1);
         }
         return carry;

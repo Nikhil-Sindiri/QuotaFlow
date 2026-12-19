@@ -6,6 +6,7 @@ import com.quotaflow.core.BudgetItem;
 import com.quotaflow.core.Expense;
 import com.quotaflow.core.MonthStats;
 import com.quotaflow.core.MonthSummary;
+import com.quotaflow.core.Penalty;
 import com.quotaflow.core.QuotaCalculator;
 import com.quotaflow.core.SeedData;
 import com.quotaflow.core.StatsCalculator;
@@ -53,10 +54,27 @@ public class BudgetRepository {
             items.add(e.toCore());
         }
         List<Expense> expenses = new ArrayList<>();
-        for (ExpenseEntity e : expenseEntities(month)) {
+        for (ExpenseEntity e : db.expenseDao().getAll()) {
             expenses.add(e.toCore());
         }
-        return QuotaCalculator.summarize(incomeFor(month), items, expenses, today);
+        return QuotaCalculator.summarize(incomeFor(month), items, expenses, today, loadPenalties());
+    }
+
+    private java.util.Set<Penalty> loadPenalties() {
+        java.util.Set<Penalty> penalties = new java.util.HashSet<>();
+        for (PenaltyEntity p : db.penaltyDao().getAll()) {
+            penalties.add(new Penalty(p.itemId, YearMonth.parse(p.month)));
+        }
+        return penalties;
+    }
+
+    /** Marks or unmarks the item's overspend in {@code month} to be deducted from the next month. */
+    public void setPenalized(String itemId, YearMonth month, boolean penalize) {
+        if (penalize) {
+            db.penaltyDao().insert(PenaltyEntity.create(itemId, month.toString()));
+        } else {
+            db.penaltyDao().delete(itemId, month.toString());
+        }
     }
 
     public MonthStats loadStats(LocalDate today) {
@@ -107,6 +125,7 @@ public class BudgetRepository {
     }
 
     public void deleteItem(String itemId) {
+        db.penaltyDao().deleteForItem(itemId);
         db.budgetItemDao().deleteById(itemId);
     }
 
@@ -122,10 +141,9 @@ public class BudgetRepository {
         db.budgetItemDao().upsert(BudgetItemEntity.from(item, sortOrder));
     }
 
-    public void addItem(String name, BigDecimal monthlyQuotaInr, com.quotaflow.core.BudgetMode mode,
-                        boolean penalizeOverspend, int sortOrder) {
+    public void addItem(String name, BigDecimal monthlyQuotaInr, com.quotaflow.core.BudgetMode mode, int sortOrder) {
         String id = java.util.UUID.randomUUID().toString();
-        db.budgetItemDao().upsert(BudgetItemEntity.from(new BudgetItem(id, name, monthlyQuotaInr, mode, penalizeOverspend), sortOrder));
+        db.budgetItemDao().upsert(BudgetItemEntity.from(new BudgetItem(id, name, monthlyQuotaInr, mode), sortOrder));
     }
 
     public void setMonthIncome(YearMonth month, BigDecimal incomeInr) {
@@ -144,6 +162,7 @@ public class BudgetRepository {
         List<BackupData.BackupExpense> expenses = new ArrayList<>();
         Map<String, BigDecimal> months = new LinkedHashMap<>();
         List<BudgetItem> items = new ArrayList<>();
+        List<Penalty> penalties = new ArrayList<>();
         BigDecimal[] defaultIncome = new BigDecimal[1];
         db.runInTransaction(() -> {
             items.addAll(loadItems());
@@ -153,17 +172,19 @@ public class BudgetRepository {
             for (MonthIncomeEntity m : db.settingsDao().getAllMonthIncomes()) {
                 months.put(m.yearMonth, m.incomeInr);
             }
+            penalties.addAll(loadPenalties());
             AppSettingsEntity settings = db.settingsDao().getSettings();
             defaultIncome[0] = settings != null
                     ? settings.defaultIncomeInr : BigDecimal.ZERO;
         });
-        return new BackupData(defaultIncome[0], months, items, expenses);
+        return new BackupData(defaultIncome[0], months, items, expenses, penalties);
     }
 
     /** Replaces all existing data with the backup, atomically. */
     public void importBackup(BackupData data) {
         db.runInTransaction(() -> {
             db.budgetItemDao().deleteAll();
+            db.penaltyDao().deleteAll();
             db.settingsDao().deleteAllMonthIncomes();
             List<BudgetItemEntity> items = new ArrayList<>();
             for (int i = 0; i < data.items().size(); i++) {
@@ -179,7 +200,11 @@ public class BudgetRepository {
                 expenses.add(ExpenseEntity.create(e.itemId(), e.date(), e.amountInr(), e.note()));
             }
             db.expenseDao().insertAll(expenses);
-
+            List<PenaltyEntity> penalties = new ArrayList<>();
+            for (Penalty p : data.penalties()) {
+                penalties.add(PenaltyEntity.create(p.itemId(), p.month().toString()));
+            }
+            db.penaltyDao().insertAll(penalties);
         });
     }
 }

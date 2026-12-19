@@ -81,7 +81,9 @@ public class MainActivity extends AppCompatActivity {
 
         adapter = new ItemAdapter((q, position) -> showEditItemDialog(q.item(), position),
                 (e, itemName) -> showEditExpenseDialog(e),
-                this::confirmDeleteExpense);
+                this::confirmDeleteExpense,
+                (q, penalize) -> runThenReload(() -> repo.setPenalized(q.item().id(),
+                        YearMonth.from(LocalDate.now()), penalize)));
         RecyclerView list = findViewById(R.id.items);
         list.setLayoutManager(new LinearLayoutManager(this));
         list.setAdapter(adapter);
@@ -303,16 +305,11 @@ public class MainActivity extends AppCompatActivity {
         CheckBox dynamic = new com.google.android.material.checkbox.MaterialCheckBox(this);
         dynamic.setText("Dynamic (divide remaining budget across remaining days)");
         dynamic.setChecked(true);
-        CheckBox penalize = new com.google.android.material.checkbox.MaterialCheckBox(this);
-        penalize.setText("Penalise next month if overspent");
-        penalize.setChecked(false);
-        penalize.setEnabled(dynamic.isChecked());
-        dynamic.setOnCheckedChangeListener((b, on) -> penalize.setEnabled(on));
         int sortOrder = current.items().size();
 
         UiUtil.showValidated(new MaterialAlertDialogBuilder(this)
                 .setTitle("Add budget item")
-                .setView(form(name, quota, dynamic, penalize))
+                .setView(form(name, quota, dynamic))
                 .setPositiveButton("Add", null)
                 .setNegativeButton("Cancel", null), () -> {
                     String label = UiUtil.requiredText(name);
@@ -321,7 +318,7 @@ public class MainActivity extends AppCompatActivity {
                         return false;
                     }
                     BudgetMode mode = dynamic.isChecked() ? BudgetMode.DYNAMIC : BudgetMode.FIXED;
-                    runThenReload(() -> repo.addItem(label, value, mode, penalize.isChecked(), sortOrder));
+                    runThenReload(() -> repo.addItem(label, value, mode, sortOrder));
                     return true;
                 });
     }
@@ -331,15 +328,10 @@ public class MainActivity extends AppCompatActivity {
         CheckBox dynamic = new com.google.android.material.checkbox.MaterialCheckBox(this);
         dynamic.setText("Dynamic (divide remaining budget across remaining days)");
         dynamic.setChecked(item.mode() == BudgetMode.DYNAMIC);
-        CheckBox penalize = new com.google.android.material.checkbox.MaterialCheckBox(this);
-        penalize.setText("Penalise next month if overspent");
-        penalize.setChecked(item.penalizeOverspend());
-        penalize.setEnabled(dynamic.isChecked());
-        dynamic.setOnCheckedChangeListener((b, on) -> penalize.setEnabled(on));
 
         UiUtil.showValidated(new MaterialAlertDialogBuilder(this)
                 .setTitle(item.name())
-                .setView(form(quota, dynamic, penalize))
+                .setView(form(quota, dynamic))
                 .setPositiveButton("Save", null)
                 .setNegativeButton("Cancel", null)
                 .setNeutralButton("Delete", (d, w) -> confirmDeleteItem(item)), () -> {
@@ -348,8 +340,7 @@ public class MainActivity extends AppCompatActivity {
                         return false;
                     }
                     BudgetItem updated = item.withMonthlyQuota(value)
-                            .withMode(dynamic.isChecked() ? BudgetMode.DYNAMIC : BudgetMode.FIXED)
-                            .withPenalizeOverspend(penalize.isChecked());
+                            .withMode(dynamic.isChecked() ? BudgetMode.DYNAMIC : BudgetMode.FIXED);
                     runThenReload(() -> repo.updateItem(updated, position));
                     return true;
                 });
