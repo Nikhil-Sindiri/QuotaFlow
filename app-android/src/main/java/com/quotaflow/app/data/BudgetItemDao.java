@@ -1,9 +1,8 @@
 package com.quotaflow.app.data;
 
 import androidx.room.Dao;
-import androidx.room.Insert;
-import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
+import androidx.room.Upsert;
 import java.util.List;
 
 @Dao
@@ -14,11 +13,16 @@ public interface BudgetItemDao {
     @Query("SELECT COUNT(*) FROM budget_items")
     int count();
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    /** @Upsert updates in place; REPLACE would delete the row and cascade-delete its expenses. */
+    @Upsert
     void upsert(BudgetItemEntity item);
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     void upsertAll(List<BudgetItemEntity> items);
+
+    /** Cascades to the item's expenses. */
+    @Query("DELETE FROM budget_items WHERE id = :id")
+    void deleteById(String id);
 
     /** Cascades to all expenses. */
     @Query("DELETE FROM budget_items")

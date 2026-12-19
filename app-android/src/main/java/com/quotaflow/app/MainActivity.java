@@ -297,6 +297,16 @@ public class MainActivity extends AppCompatActivity {
                     runThenReload(() -> repo.updateItem(updated, position));
                 })
                 .setNegativeButton("Cancel", null)
+                .setNeutralButton("Delete", (d, w) -> confirmDeleteItem(item))
+                .show();
+    }
+
+    private void confirmDeleteItem(BudgetItem item) {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + item.name() + "?")
+                .setMessage("This also deletes all payments recorded under it.")
+                .setPositiveButton("Delete", (d, w) -> runThenReload(() -> repo.deleteItem(item.id())))
+                .setNegativeButton("Keep", null)
                 .show();
     }
 
