@@ -56,10 +56,6 @@ public final class StatsCalculator {
 
         BigDecimal daysElapsed = BigDecimal.valueOf(today.getDayOfMonth());
         BigDecimal avg = total.divide(daysElapsed, 2, RoundingMode.HALF_EVEN);
-        BigDecimal projected = total.multiply(BigDecimal.valueOf(month.lengthOfMonth()))
-                .divide(daysElapsed, 2, RoundingMode.HALF_EVEN);
-        BigDecimal projectedDynamic = dynamicSpent.multiply(BigDecimal.valueOf(month.lengthOfMonth()))
-                .divide(daysElapsed, 2, RoundingMode.HALF_EVEN);
 
         List<ItemSpend> ranked = new ArrayList<>();
         for (Map.Entry<String, BigDecimal> e : perItem.entrySet()) {
@@ -87,7 +83,7 @@ public final class StatsCalculator {
             }
         }
 
-        return new MonthStats(total, count, avg, projected, dynamicBudget, dynamicSpent,
-                projectedDynamic.subtract(dynamicBudget), List.copyOf(ranked), List.copyOf(week), busiest);
+        return new MonthStats(total, count, avg, dynamicBudget, dynamicSpent,
+                List.copyOf(ranked), List.copyOf(week), busiest);
     }
 }

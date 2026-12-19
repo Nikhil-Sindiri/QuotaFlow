@@ -66,7 +66,6 @@ public class StatsActivity extends AppCompatActivity {
         LinearLayout pace = card(false);
         pace.addView(label("PACE", true));
         pace.addView(line("Average per day", UiUtil.money(s.avgDailySpendInr())));
-        pace.addView(line("Projected month-end spend", UiUtil.money(s.projectedSpendInr())));
         if (s.busiestDay() != null) {
             pace.addView(line("Biggest day", UiUtil.money(s.busiestDay().spentInr())
                     + " · " + shortDate(s.busiestDay().date())));
@@ -76,16 +75,6 @@ public class StatsActivity extends AppCompatActivity {
         dynamic.addView(label("DYNAMIC BUDGET", true));
         dynamic.addView(line("Spent / budget", UiUtil.money(s.dynamicSpentInr())
                 + " / " + UiUtil.money(s.dynamicBudgetInr())));
-        boolean over = s.projectedDynamicOverInr().signum() > 0;
-        TextView verdict = label(over
-                ? "At this pace you'll overshoot your dynamic budget by " + UiUtil.money(s.projectedDynamicOverInr())
-                : "At this pace you'll finish " + UiUtil.money(s.projectedDynamicOverInr().negate())
-                        + " under your dynamic budget",
-                false);
-        verdict.setTextColor(MaterialColors.getColor(verdict, over
-                ? com.google.android.material.R.attr.colorError
-                : com.google.android.material.R.attr.colorPrimary));
-        dynamic.addView(verdict);
 
         LinearLayout byItem = card(false);
         byItem.addView(label("BY ITEM", true));

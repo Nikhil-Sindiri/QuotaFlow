@@ -32,16 +32,7 @@ class StatsCalculatorTest {
         assertEquals(bd("1000"), s.totalSpentInr());
         assertEquals(3, s.expenseCount());
         assertEquals(bd("100.00"), s.avgDailySpendInr());      // 1000 / 10 days
-        assertEquals(bd("3000.00"), s.projectedSpendInr());    // 100 * 30
         assertEquals(bd("4000"), s.dynamicBudgetInr());
-        assertEquals(bd("-1000.00"), s.projectedDynamicOverInr());
-    }
-
-    @Test
-    void overProjectionIsPositive() {
-        MonthStats s = StatsCalculator.compute(ITEMS, List.of(spend("a", "2025-04-01", "1000")),
-                LocalDate.parse("2025-04-01"));
-        assertEquals(bd("26000.00"), s.projectedDynamicOverInr()); // 1000*30 - 4000
     }
 
     @Test
