@@ -1,0 +1,20 @@
+package com.quotaflow.app.data;
+
+import androidx.room.Dao;
+import androidx.room.Insert;
+import androidx.room.Query;
+import java.time.LocalDate;
+import java.util.List;
+
+@Dao
+public interface ExpenseDao {
+    @Insert
+    long insert(ExpenseEntity expense);
+
+    @Query("DELETE FROM expenses WHERE id = :id")
+    void deleteById(long id);
+
+    /** Inclusive start, exclusive end. */
+    @Query("SELECT * FROM expenses WHERE date >= :start AND date < :endExclusive ORDER BY date DESC, id DESC")
+    List<ExpenseEntity> inRange(LocalDate start, LocalDate endExclusive);
+}
