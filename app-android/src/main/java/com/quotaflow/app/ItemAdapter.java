@@ -30,14 +30,19 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
     }
 
     private final List<ItemQuota> data = new ArrayList<>();
+    private BudgetMode filter;
+    // Each row is an index into data, so edit positions stay stable under a filter.
+    private final List<Object> rows = new ArrayList<>();
     private final Map<String, List<ExpenseEntity>> recent = new java.util.HashMap<>();
     private final Set<String> expanded = new HashSet<>();
     private final OnItemClick listener;
     private final OnExpenseClick expenseListener;
+    private final OnExpenseClick deleteListener;
 
-    ItemAdapter(OnItemClick listener, OnExpenseClick expenseListener) {
+    ItemAdapter(OnItemClick listener, OnExpenseClick expenseListener, OnExpenseClick deleteListener) {
         this.listener = listener;
         this.expenseListener = expenseListener;
+        this.deleteListener = deleteListener;
     }
 
     void submit(List<ItemQuota> items, Map<String, List<ExpenseEntity>> recentExpenses) {
@@ -45,6 +50,24 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         data.addAll(items);
         recent.clear();
         recent.putAll(recentExpenses);
+        rebuildRows();
+    }
+
+    void setFilter(BudgetMode filter) {
+        this.filter = filter;
+        rebuildRows();
+    }
+
+    private void rebuildRows() {
+        rows.clear();
+        for (BudgetMode mode : new BudgetMode[] {BudgetMode.FIXED, BudgetMode.DYNAMIC}) {
+            for (int i = 0; i < data.size(); i++) {
+                BudgetMode m = data.get(i).item().mode();
+                if (m == mode && (filter == null || filter == m)) {
+                    rows.add(i);
+                }
+            }
+        }
         notifyDataSetChanged();
     }
 
@@ -57,7 +80,8 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
 
     @Override
     public void onBindViewHolder(@NonNull Holder h, int position) {
-        ItemQuota q = data.get(position);
+        int dataIndex = (Integer) rows.get(position);
+        ItemQuota q = data.get(dataIndex);
         boolean dynamic = q.item().mode() == BudgetMode.DYNAMIC;
         int onSurface = MaterialColors.getColor(h.itemView, com.google.android.material.R.attr.colorOnSurface);
         int muted = MaterialColors.getColor(h.itemView, com.google.android.material.R.attr.colorOnSurfaceVariant);
@@ -68,7 +92,10 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         if (dynamic) {
             h.detail.setText("Spent " + UiUtil.money(q.spentInMonthInr())
                     + " of " + UiUtil.money(q.item().monthlyQuotaInr())
-                    + " · left " + UiUtil.money(q.remainingInr()));
+                    + " · left " + UiUtil.money(q.remainingInr())
+                    + (q.carriedOverInr().signum() > 0
+                            ? "\nIncludes " + UiUtil.money(q.carriedOverInr()) + " overspend carried from earlier months"
+                            : ""));
             h.daily.setText(UiUtil.money(q.dailyQuotaInr()) + "/day");
         } else {
             h.detail.setText("Fixed monthly payment · not part of the daily quota");
@@ -87,7 +114,7 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             h.progress.setIndicatorColor(q.isOverspent() ? error : primary);
             h.progress.setProgressCompat(percent, false);
         }
-        h.itemView.setOnClickListener(v -> listener.onClick(q, h.getBindingAdapterPosition()));
+        h.itemView.setOnClickListener(v -> listener.onClick(q, dataIndex));
 
         // Fixed items have no payments to show.
         h.toggle.setVisibility(dynamic ? View.VISIBLE : View.GONE);
@@ -110,7 +137,7 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         android.content.Context ctx = h.itemView.getContext();
         List<ExpenseEntity> expenses = recent.get(q.item().id());
         TextView title = new TextView(ctx);
-        title.setText(expenses == null || expenses.isEmpty() ? "No payments yet" : "Last payments (tap to edit)");
+        title.setText(expenses == null || expenses.isEmpty() ? "No payments yet" : "Last payments · tap to edit, − to delete");
         title.setTextColor(muted);
         title.setTextSize(12);
         title.setPadding(0, UiUtil.dp(ctx, 10), 0, UiUtil.dp(ctx, 2));
@@ -119,19 +146,39 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             return;
         }
         for (ExpenseEntity e : expenses) {
-            TextView row = new TextView(ctx);
-            row.setText(UiUtil.money(e.amountInr) + " · " + e.date
-                    + (e.note == null || e.note.isEmpty() ? "" : " · " + e.note));
-            row.setTextSize(14);
-            row.setPadding(0, UiUtil.dp(ctx, 8), 0, UiUtil.dp(ctx, 8));
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             row.setOnClickListener(v -> expenseListener.onClick(e, q.item().name()));
+
+            TextView text = new TextView(ctx);
+            text.setText(UiUtil.money(e.amountInr) + " · " + e.date
+                    + (e.note == null || e.note.isEmpty() ? "" : " · " + e.note));
+            text.setTextSize(14);
+            text.setPadding(0, UiUtil.dp(ctx, 8), 0, UiUtil.dp(ctx, 8));
+            row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView minus = new TextView(ctx);
+            minus.setText("−");
+            minus.setTextSize(22);
+            minus.setGravity(android.view.Gravity.CENTER);
+            minus.setTextColor(MaterialColors.getColor(h.itemView,
+                    com.google.android.material.R.attr.colorError));
+            minus.setContentDescription("Delete payment");
+            minus.setMinWidth(UiUtil.dp(ctx, 40));
+            minus.setMinHeight(UiUtil.dp(ctx, 40));
+            android.util.TypedValue tv = new android.util.TypedValue();
+            ctx.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true);
+            minus.setBackgroundResource(tv.resourceId);
+            minus.setOnClickListener(v -> deleteListener.onClick(e, q.item().name()));
+            row.addView(minus);
             h.history.addView(row);
         }
     }
 
     @Override
     public int getItemCount() {
-        return data.size();
+        return rows.size();
     }
 
     static class Holder extends RecyclerView.ViewHolder {
