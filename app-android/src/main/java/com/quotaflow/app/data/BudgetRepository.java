@@ -2,7 +2,11 @@ package com.quotaflow.app.data;
 
 import android.content.Context;
 import com.quotaflow.core.BackupData;
+import com.quotaflow.core.AssetPlan;
+import com.quotaflow.core.AssetPlanner;
 import com.quotaflow.core.BudgetItem;
+import com.quotaflow.core.Commitment;
+import com.quotaflow.core.CommitmentPayment;
 import com.quotaflow.core.Expense;
 import com.quotaflow.core.MonthStats;
 import com.quotaflow.core.MonthSummary;
@@ -107,6 +111,44 @@ public class BudgetRepository {
         db.budgetItemDao().upsert(BudgetItemEntity.from(item, sortOrder));
     }
 
+    public AssetPlan loadAssetPlan(LocalDate today) {
+        YearMonth month = YearMonth.from(today);
+        List<Commitment> commitments = new ArrayList<>();
+        List<CommitmentPayment> payments = new ArrayList<>();
+        BigDecimal[] unallocated = new BigDecimal[1];
+        db.runInTransaction(() -> {
+            unallocated[0] = loadSummary(today).unallocatedInr();
+            for (CommitmentEntity e : db.commitmentDao().getAll()) {
+                commitments.add(e.toCore());
+            }
+            for (CommitmentPaymentEntity e : db.commitmentDao().getAllPayments()) {
+                payments.add(new CommitmentPayment(e.commitmentId, YearMonth.parse(e.month), e.amountInr));
+            }
+        });
+        return AssetPlanner.plan(unallocated[0], commitments, payments, month);
+    }
+
+    public void addCommitment(String name, BigDecimal plannedInr, int sortOrder) {
+        Commitment c = new Commitment(java.util.UUID.randomUUID().toString(), name, plannedInr);
+        db.commitmentDao().upsert(CommitmentEntity.from(c, sortOrder));
+    }
+
+    public void updateCommitment(Commitment commitment, int sortOrder) {
+        db.commitmentDao().upsert(CommitmentEntity.from(commitment, sortOrder));
+    }
+
+    public void deleteCommitment(String id) {
+        db.commitmentDao().deleteById(id);
+    }
+
+    public void markCommitmentPaid(String id, YearMonth month, BigDecimal amountInr) {
+        db.commitmentDao().upsertPayment(CommitmentPaymentEntity.create(id, month.toString(), amountInr));
+    }
+
+    public void unmarkCommitmentPaid(String id, YearMonth month) {
+        db.commitmentDao().deletePayment(id, month.toString());
+    }
+
     public void addItem(String name, BigDecimal monthlyQuotaInr, com.quotaflow.core.BudgetMode mode, int sortOrder) {
         String id = java.util.UUID.randomUUID().toString();
         db.budgetItemDao().upsert(BudgetItemEntity.from(new BudgetItem(id, name, monthlyQuotaInr, mode), sortOrder));
@@ -141,7 +183,17 @@ public class BudgetRepository {
             defaultIncome[0] = settings != null
                     ? settings.defaultIncomeInr : SeedData.DEFAULT_MONTHLY_INCOME_INR;
         });
-        return new BackupData(defaultIncome[0], months, items, expenses);
+        List<Commitment> commitments = new ArrayList<>();
+        List<CommitmentPayment> payments = new ArrayList<>();
+        db.runInTransaction(() -> {
+            for (CommitmentEntity e : db.commitmentDao().getAll()) {
+                commitments.add(e.toCore());
+            }
+            for (CommitmentPaymentEntity e : db.commitmentDao().getAllPayments()) {
+                payments.add(new CommitmentPayment(e.commitmentId, YearMonth.parse(e.month), e.amountInr));
+            }
+        });
+        return new BackupData(defaultIncome[0], months, items, expenses, commitments, payments);
     }
 
     /** Replaces all existing data with the backup, atomically. */
@@ -163,6 +215,18 @@ public class BudgetRepository {
                 expenses.add(ExpenseEntity.create(e.itemId(), e.date(), e.amountInr(), e.note()));
             }
             db.expenseDao().insertAll(expenses);
+
+            db.commitmentDao().deleteAll();
+            List<CommitmentEntity> commitments = new ArrayList<>();
+            for (int i = 0; i < data.commitments().size(); i++) {
+                commitments.add(CommitmentEntity.from(data.commitments().get(i), i));
+            }
+            db.commitmentDao().upsertAll(commitments);
+            List<CommitmentPaymentEntity> payments = new ArrayList<>();
+            for (CommitmentPayment p : data.commitmentPayments()) {
+                payments.add(CommitmentPaymentEntity.create(p.commitmentId(), p.month().toString(), p.amountInr()));
+            }
+            db.commitmentDao().upsertPayments(payments);
         });
     }
 }

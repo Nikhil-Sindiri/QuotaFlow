@@ -57,6 +57,26 @@ public final class BackupCodec {
             expenses.add(o);
         }
         root.add("expenses", expenses);
+
+        JsonArray commitments = new JsonArray();
+        for (Commitment c : data.commitments()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("id", c.id());
+            o.addProperty("name", c.name());
+            o.addProperty("plannedInr", c.plannedInr());
+            commitments.add(o);
+        }
+        root.add("commitments", commitments);
+
+        JsonArray payments = new JsonArray();
+        for (CommitmentPayment p : data.commitmentPayments()) {
+            JsonObject o = new JsonObject();
+            o.addProperty("commitmentId", p.commitmentId());
+            o.addProperty("month", p.month().toString());
+            o.addProperty("amountInr", p.amountInr());
+            payments.add(o);
+        }
+        root.add("commitmentPayments", payments);
         return new GsonBuilder().setPrettyPrinting().create().toJson(root);
     }
 
@@ -102,7 +122,37 @@ public final class BackupCodec {
                 expenses.add(new BackupExpense(itemId, LocalDate.parse(string(o, "date")),
                         amount(o, "amountInr"), note));
             }
-            return new BackupData(defaultIncome, monthIncomes, items, expenses);
+
+            // Optional: backups written before commitments existed omit these arrays.
+            List<Commitment> commitments = new ArrayList<>();
+            Set<String> commitmentIds = new HashSet<>();
+            if (root.has("commitments")) {
+                for (JsonElement el : array(root, "commitments")) {
+                    JsonObject o = el.getAsJsonObject();
+                    String id = string(o, "id");
+                    if (id.isEmpty() || !commitmentIds.add(id)) {
+                        throw new BackupFormatException("Missing or duplicate commitment id: '" + id + "'");
+                    }
+                    commitments.add(new Commitment(id, string(o, "name"), amount(o, "plannedInr")));
+                }
+            }
+            List<CommitmentPayment> payments = new ArrayList<>();
+            if (root.has("commitmentPayments")) {
+                Set<String> seen = new HashSet<>();
+                for (JsonElement el : array(root, "commitmentPayments")) {
+                    JsonObject o = el.getAsJsonObject();
+                    String commitmentId = string(o, "commitmentId");
+                    if (!commitmentIds.contains(commitmentId)) {
+                        throw new BackupFormatException("Payment references unknown commitment: " + commitmentId);
+                    }
+                    YearMonth month = YearMonth.parse(string(o, "month"));
+                    if (!seen.add(commitmentId + "|" + month)) {
+                        throw new BackupFormatException("Duplicate payment for " + commitmentId + " in " + month);
+                    }
+                    payments.add(new CommitmentPayment(commitmentId, month, amount(o, "amountInr")));
+                }
+            }
+            return new BackupData(defaultIncome, monthIncomes, items, expenses, commitments, payments);
         } catch (BackupFormatException e) {
             throw e;
         } catch (JsonParseException | IllegalStateException | ClassCastException
