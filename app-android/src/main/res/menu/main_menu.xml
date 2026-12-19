@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/action_stats"
+        android:showAsAction="never"
+        android:title="Stats" />
+    <item
         android:id="@+id/action_history"
         android:showAsAction="never"
         android:title="This month's expenses" />

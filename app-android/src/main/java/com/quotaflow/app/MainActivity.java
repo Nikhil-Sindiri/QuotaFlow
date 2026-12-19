@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import com.google.android.material.snackbar.Snackbar;
 import com.quotaflow.app.data.BudgetRepository;
 import com.quotaflow.core.BudgetItem;
 import com.quotaflow.core.BudgetMode;
@@ -107,7 +108,9 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
-        if (id == R.id.action_history) {
+        if (id == R.id.action_stats) {
+            startActivity(new Intent(this, StatsActivity.class));
+        } else if (id == R.id.action_history) {
             startActivity(new Intent(this, ExpensesActivity.class));
         } else if (id == R.id.action_month_income) {
             showIncomeDialog(true);
@@ -227,8 +230,15 @@ public class MainActivity extends AppCompatActivity {
                     }
                     String itemId = items.get(spinner.getSelectedItemPosition()).item().id();
                     String text = note.getText().toString().trim();
-                    runThenReload(() -> repo.addExpense(itemId, LocalDate.now(), value,
-                            text.isEmpty() ? null : text));
+                    io.execute(() -> {
+                        long expenseId = repo.addExpense(itemId, LocalDate.now(), value,
+                                text.isEmpty() ? null : text);
+                        reload();
+                        runOnUiThread(() -> Snackbar.make(findViewById(R.id.root),
+                                        "Added " + UiUtil.money(value), Snackbar.LENGTH_LONG)
+                                .setAction("UNDO", v -> runThenReload(() -> repo.deleteExpense(expenseId)))
+                                .show());
+                    });
                 })
                 .setNegativeButton("Cancel", null)
                 .show();

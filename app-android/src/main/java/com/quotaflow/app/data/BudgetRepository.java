@@ -4,9 +4,11 @@ import android.content.Context;
 import com.quotaflow.core.BackupData;
 import com.quotaflow.core.BudgetItem;
 import com.quotaflow.core.Expense;
+import com.quotaflow.core.MonthStats;
 import com.quotaflow.core.MonthSummary;
 import com.quotaflow.core.QuotaCalculator;
 import com.quotaflow.core.SeedData;
+import com.quotaflow.core.StatsCalculator;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -54,6 +56,14 @@ public class BudgetRepository {
             expenses.add(e.toCore());
         }
         return QuotaCalculator.summarize(incomeFor(month), items, expenses, today);
+    }
+
+    public MonthStats loadStats(LocalDate today) {
+        List<Expense> expenses = new ArrayList<>();
+        for (ExpenseEntity e : expenseEntities(YearMonth.from(today))) {
+            expenses.add(e.toCore());
+        }
+        return StatsCalculator.compute(loadItems(), expenses, today);
     }
 
     public List<BudgetItem> loadItems() {

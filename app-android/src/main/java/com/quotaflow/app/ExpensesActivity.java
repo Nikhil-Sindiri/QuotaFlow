@@ -39,6 +39,7 @@ public class ExpensesActivity extends AppCompatActivity {
         UiUtil.applySystemBarInsets(findViewById(R.id.root));
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setTitle("Expenses · " + YearMonth.now());
+        toolbar.setSubtitle("Tap a payment to undo it");
         toolbar.setNavigationOnClickListener(v -> finish());
         ListView list = findViewById(R.id.list);
         adapter = new ArrayAdapter<ExpenseEntity>(this, android.R.layout.simple_list_item_2, android.R.id.text1, rows) {
@@ -55,17 +56,18 @@ public class ExpensesActivity extends AppCompatActivity {
             }
         };
         list.setAdapter(adapter);
-        list.setOnItemLongClickListener((parent, view, position, id) -> {
+        list.setOnItemClickListener((parent, view, position, id) -> {
             ExpenseEntity e = rows.get(position);
             new AlertDialog.Builder(this)
-                    .setTitle("Delete this expense?")
-                    .setPositiveButton("Delete", (d, w) -> io.execute(() -> {
+                    .setTitle("Undo this payment?")
+                    .setMessage(UiUtil.money(e.amountInr) + " · "
+                            + itemNames.getOrDefault(e.itemId, e.itemId) + " · " + e.date)
+                    .setPositiveButton("Undo payment", (d, w) -> io.execute(() -> {
                         repo.deleteExpense(e.id);
                         load();
                     }))
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton("Keep", null)
                     .show();
-            return true;
         });
         io.execute(this::load);
     }

@@ -2,7 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="false"
-        android:label="QuotaFlow"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="Budgetly"
         android:theme="@style/Theme.QuotaFlow">
         <activity
             android:name=".MainActivity"
@@ -12,6 +14,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".StatsActivity"
+            android:exported="false" />
         <activity
             android:name=".ExpensesActivity"
             android:exported="false" />
