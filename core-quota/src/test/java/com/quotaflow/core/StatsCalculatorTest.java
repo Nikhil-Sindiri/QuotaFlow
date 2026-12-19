@@ -55,21 +55,41 @@ class StatsCalculatorTest {
     }
 
     @Test
-    void last7DaysIsZeroFilledAndOldestFirst() {
-        List<Expense> ex = List.of(spend("a", "2025-04-09", "40"), spend("a", "2025-04-09", "10"));
-        MonthStats s = StatsCalculator.compute(ITEMS, ex, LocalDate.parse("2025-04-10"));
-        assertEquals(7, s.last7Days().size());
-        assertEquals(LocalDate.parse("2025-04-04"), s.last7Days().get(0).date());
-        assertEquals(LocalDate.parse("2025-04-10"), s.last7Days().get(6).date());
-        assertEquals(bd("50"), s.last7Days().get(5).spentInr());
-        assertEquals(0, s.last7Days().get(6).spentInr().signum());
+    void dailyDynamicCoversEveryDayAndIgnoresFixedItems() {
+        List<Expense> ex = List.of(
+                spend("a", "2025-04-02", "300"),
+                spend("rent", "2025-04-02", "5000"),
+                spend("b", "2025-04-04", "50"));
+        MonthStats s = StatsCalculator.compute(ITEMS, ex, LocalDate.parse("2025-04-05"));
+        assertEquals(5, s.dailyDynamic().size());
+        assertEquals(bd("300"), s.dailyDynamic().get(1).spentInr());
+        assertEquals(bd("50"), s.dailyDynamic().get(3).spentInr());
+        assertEquals(bd("133.33"), s.dailyQuotaInr());  // 4000 / 30
     }
 
     @Test
-    void last7DaysDoesNotIncludePreviousMonth() {
-        List<Expense> ex = List.of(spend("a", "2025-03-30", "500"));
-        MonthStats s = StatsCalculator.compute(ITEMS, ex, LocalDate.parse("2025-04-02"));
-        assertTrue(s.last7Days().stream().allMatch(d -> d.spentInr().signum() == 0));
+    void itemSpendCarriesPreviousMonthForComparison() {
+        List<Expense> ex = List.of(spend("a", "2025-03-20", "700"), spend("a", "2025-04-03", "300"));
+        MonthStats s = StatsCalculator.compute(ITEMS, ex, LocalDate.parse("2025-04-10"));
+        assertEquals(bd("300"), s.byItem().get(0).spentInr());
+        assertEquals(bd("700"), s.byItem().get(0).previousSpentInr());
+    }
+
+    @Test
+    void overspendReportCountsMonthsTotalsAndPenalties() {
+        List<Expense> ex = List.of(
+                spend("a", "2025-02-03", "3500"),   // over by 500
+                spend("a", "2025-03-03", "2000"),   // under
+                spend("a", "2025-04-03", "3200"),   // over by 200
+                spend("rent", "2025-04-03", "99999"));
+        java.util.Set<Penalty> pen = java.util.Set.of(new Penalty("a", java.time.YearMonth.of(2025, 2)));
+        List<MonthStats.ItemOverspend> r = StatsCalculator.overspendReport(ITEMS, ex, pen,
+                java.time.YearMonth.of(2025, 4));
+        assertEquals(1, r.size());
+        assertEquals(2, r.get(0).monthsOverspent());
+        assertEquals(bd("700"), r.get(0).totalOverspentInr());
+        assertEquals(1, r.get(0).monthsPenalised());
+        assertTrue(StatsCalculator.overspendReport(ITEMS, ex, pen, java.time.YearMonth.of(2025, 1)).isEmpty());
     }
 
     @Test

@@ -39,9 +39,11 @@ A personal monthly budget and **dynamic daily-quota** tracker for Android, writt
 **Single page**
 - Filter the item list with the **All / Fixed / Dynamic** chips above it. There is no three-dot menu. Everything is on the home screen: the Stats, Backup and Restore buttons sit under **+ Add budget item**.
 
-**Stats** (button: Stats)
-- Spent so far, number of expenses, average per day, biggest spending day.
-- Dynamic spent vs budget, per-item spend share, and a last-7-days chart.
+**Stats** (button: Stats; follows the month you are viewing)
+- Spent so far, number of expenses, average per day, biggest spending day, and Dynamic spent vs budget.
+- **By item:** ranked spend with share bars, plus how each item compares with the previous month.
+- **Daily dynamic spending:** one bar per day against a dashed line for the even daily allowance (Dynamic budget / days in month). Days over the line are red.
+- **Overspend report:** which Dynamic items went over their monthly budget, in how many months, by how much in total, and how many of those you penalised.
 
 **Backup** (buttons: Backup / Restore)
 - Export all data to JSON and import it back through Android's file picker (Storage Access Framework). Import replaces all current data and validates the file first.

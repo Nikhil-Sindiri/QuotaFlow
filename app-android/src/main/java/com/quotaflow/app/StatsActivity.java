@@ -20,6 +20,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -45,7 +46,8 @@ public class StatsActivity extends AppCompatActivity {
         io.execute(() -> {
             LocalDate today = month.isBefore(now) ? month.atEndOfMonth() : LocalDate.now();
             MonthStats stats = repo.loadStats(today);
-            runOnUiThread(() -> render(stats));
+            List<MonthStats.ItemOverspend> overspend = repo.loadOverspendReport(month);
+            runOnUiThread(() -> render(stats, overspend, month));
         });
     }
 
@@ -55,7 +57,7 @@ public class StatsActivity extends AppCompatActivity {
         io.shutdown();
     }
 
-    private void render(MonthStats s) {
+    private void render(MonthStats s, List<MonthStats.ItemOverspend> overspend, YearMonth month) {
         content.removeAllViews();
 
         LinearLayout total = card(true);
@@ -84,18 +86,44 @@ public class StatsActivity extends AppCompatActivity {
         for (ItemSpend is : s.byItem()) {
             byItem.addView(bar(is.item().name(), UiUtil.money(is.spentInr()) + " · " + is.sharePercent() + "%",
                     is.sharePercent()));
+            if (is.previousSpentInr().signum() > 0) {
+                BigDecimal diff = is.spentInr().subtract(is.previousSpentInr());
+                TextView cmp = label(diff.signum() == 0 ? "Same as " + UiUtil.monthName(month.minusMonths(1))
+                        : (diff.signum() > 0 ? "▲ " : "▼ ") + UiUtil.money(diff.abs())
+                                + (diff.signum() > 0 ? " more" : " less") + " than " + UiUtil.monthName(month.minusMonths(1)), false);
+                cmp.setTextSize(11);
+                cmp.setTextColor(MaterialColors.getColor(cmp, diff.signum() > 0
+                        ? com.google.android.material.R.attr.colorError
+                        : com.google.android.material.R.attr.colorOnSurfaceVariant));
+                byItem.addView(cmp);
+            }
         }
 
-        LinearLayout week = card(false);
-        week.addView(label("LAST 7 DAYS", true));
-        BigDecimal max = BigDecimal.ZERO;
-        for (DaySpend d : s.last7Days()) {
-            max = max.max(d.spentInr());
+        LinearLayout daily = card(false);
+        daily.addView(label("DAILY DYNAMIC SPENDING", true));
+        int overDays = 0;
+        for (DaySpend d : s.dailyDynamic()) {
+            if (d.spentInr().compareTo(s.dailyQuotaInr()) > 0) {
+                overDays++;
+            }
         }
-        for (DaySpend d : s.last7Days()) {
-            int percent = max.signum() == 0 ? 0
-                    : d.spentInr().multiply(BigDecimal.valueOf(100)).divide(max, 0, RoundingMode.HALF_UP).intValue();
-            week.addView(bar(shortDate(d.date()), UiUtil.money(d.spentInr()), percent));
+        daily.addView(line("Even daily allowance (dashed)", UiUtil.money(s.dailyQuotaInr())));
+        daily.addView(line("Days over it", overDays + " of " + s.dailyDynamic().size()));
+        daily.addView(new DailyChartView(this, s.dailyDynamic(), s.dailyQuotaInr()));
+
+        LinearLayout over = card(false);
+        over.addView(label("OVERSPEND REPORT", true));
+        if (overspend.isEmpty()) {
+            over.addView(label("No item has gone over its monthly budget.", false));
+        }
+        for (MonthStats.ItemOverspend o : overspend) {
+            over.addView(line(o.item().name(), "over in " + o.monthsOverspent()
+                    + (o.monthsOverspent() == 1 ? " month" : " months")));
+            TextView sub = label("Total " + UiUtil.money(o.totalOverspentInr()) + " over"
+                    + (o.monthsPenalised() > 0 ? " · penalised " + o.monthsPenalised()
+                            + (o.monthsPenalised() == 1 ? " time" : " times") : ""), false);
+            sub.setTextSize(11);
+            over.addView(sub);
         }
     }
 

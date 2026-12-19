@@ -99,11 +99,23 @@ public class BudgetRepository {
     }
 
     public MonthStats loadStats(LocalDate today) {
+        YearMonth month = YearMonth.from(today);
         List<Expense> expenses = new ArrayList<>();
-        for (ExpenseEntity e : expenseEntities(YearMonth.from(today))) {
+        for (ExpenseEntity e : expenseEntities(month)) {
+            expenses.add(e.toCore());
+        }
+        for (ExpenseEntity e : expenseEntities(month.minusMonths(1))) {
             expenses.add(e.toCore());
         }
         return StatsCalculator.compute(loadItems(), expenses, today);
+    }
+
+    public List<MonthStats.ItemOverspend> loadOverspendReport(YearMonth upTo) {
+        List<Expense> expenses = new ArrayList<>();
+        for (ExpenseEntity e : db.expenseDao().getAll()) {
+            expenses.add(e.toCore());
+        }
+        return StatsCalculator.overspendReport(loadItems(), expenses, loadPenalties(), upTo);
     }
 
     public List<BudgetItem> loadItems() {

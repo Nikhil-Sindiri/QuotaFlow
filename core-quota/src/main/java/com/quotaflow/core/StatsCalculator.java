@@ -1,6 +1,7 @@
 package com.quotaflow.core;
 
 import com.quotaflow.core.MonthStats.DaySpend;
+import com.quotaflow.core.MonthStats.ItemOverspend;
 import com.quotaflow.core.MonthStats.ItemSpend;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Spending statistics for the month containing {@code today}; expenses of other months are ignored. */
+/** Spending statistics for the month containing {@code today}; other months only feed the previous-month comparison. */
 public final class StatsCalculator {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
@@ -32,8 +33,13 @@ public final class StatsCalculator {
         int count = 0;
         Map<String, BigDecimal> perItem = new LinkedHashMap<>();
         Map<LocalDate, BigDecimal> perDay = new TreeMap<>();
+        Map<LocalDate, BigDecimal> perDayDynamic = new TreeMap<>();
+        Map<String, BigDecimal> previousPerItem = new LinkedHashMap<>();
 
         for (Expense e : expenses) {
+            if (YearMonth.from(e.date()).equals(month.minusMonths(1))) {
+                previousPerItem.merge(e.itemId(), e.amountInr(), BigDecimal::add);
+            }
             if (!YearMonth.from(e.date()).equals(month)) {
                 continue;
             }
@@ -44,6 +50,7 @@ public final class StatsCalculator {
             BudgetItem item = byId.get(e.itemId());
             if (item != null && item.mode() == BudgetMode.DYNAMIC) {
                 dynamicSpent = dynamicSpent.add(e.amountInr());
+                perDayDynamic.merge(e.date(), e.amountInr(), BigDecimal::add);
             }
         }
 
@@ -63,18 +70,17 @@ public final class StatsCalculator {
                     new BudgetItem(e.getKey(), e.getKey(), BigDecimal.ZERO, BudgetMode.DYNAMIC));
             int share = total.signum() == 0 ? 0
                     : e.getValue().multiply(HUNDRED).divide(total, 0, RoundingMode.HALF_UP).intValue();
-            ranked.add(new ItemSpend(item, e.getValue(), share));
+            ranked.add(new ItemSpend(item, e.getValue(), share,
+                    previousPerItem.getOrDefault(e.getKey(), BigDecimal.ZERO)));
         }
         ranked.sort(Comparator.comparing(ItemSpend::spentInr).reversed());
 
-        List<DaySpend> week = new ArrayList<>();
-        for (int i = 6; i >= 0; i--) {
-            LocalDate d = today.minusDays(i);
-            // Days before the 1st belong to the previous month, which is excluded from this month's stats.
-            BigDecimal spent = YearMonth.from(d).equals(month) ? perDay.getOrDefault(d, BigDecimal.ZERO)
-                    : BigDecimal.ZERO;
-            week.add(new DaySpend(d, spent));
+        List<DaySpend> daily = new ArrayList<>();
+        for (int day = 1; day <= today.getDayOfMonth(); day++) {
+            LocalDate d = month.atDay(day);
+            daily.add(new DaySpend(d, perDayDynamic.getOrDefault(d, BigDecimal.ZERO)));
         }
+        BigDecimal dailyQuota = dynamicBudget.divide(BigDecimal.valueOf(month.lengthOfMonth()), 2, RoundingMode.HALF_EVEN);
 
         DaySpend busiest = null;
         for (Map.Entry<LocalDate, BigDecimal> e : perDay.entrySet()) {
@@ -84,6 +90,46 @@ public final class StatsCalculator {
         }
 
         return new MonthStats(total, count, avg, dynamicBudget, dynamicSpent,
-                List.copyOf(ranked), List.copyOf(week), busiest);
+                List.copyOf(ranked), List.copyOf(daily), dailyQuota, busiest);
+    }
+
+    /**
+     * Which DYNAMIC items went over their monthly quota, counted over every month up to and including
+     * {@code upTo}. The most frequently overspent items come first.
+     */
+    public static List<ItemOverspend> overspendReport(List<BudgetItem> items, List<Expense> expenses,
+                                                      java.util.Set<Penalty> penalties, YearMonth upTo) {
+        Map<String, Map<YearMonth, BigDecimal>> spent = new LinkedHashMap<>();
+        for (Expense e : expenses) {
+            YearMonth m = YearMonth.from(e.date());
+            if (!m.isAfter(upTo)) {
+                spent.computeIfAbsent(e.itemId(), k -> new TreeMap<>()).merge(m, e.amountInr(), BigDecimal::add);
+            }
+        }
+        List<ItemOverspend> report = new ArrayList<>();
+        for (BudgetItem item : items) {
+            if (item.mode() != BudgetMode.DYNAMIC) {
+                continue;
+            }
+            int months = 0;
+            int penalised = 0;
+            BigDecimal total = BigDecimal.ZERO;
+            for (Map.Entry<YearMonth, BigDecimal> e : spent.getOrDefault(item.id(), Map.of()).entrySet()) {
+                BigDecimal over = e.getValue().subtract(item.monthlyQuotaInr());
+                if (over.signum() > 0) {
+                    months++;
+                    total = total.add(over);
+                    if (penalties.contains(new Penalty(item.id(), e.getKey()))) {
+                        penalised++;
+                    }
+                }
+            }
+            if (months > 0) {
+                report.add(new ItemOverspend(item, months, total, penalised));
+            }
+        }
+        report.sort(Comparator.comparingInt(ItemOverspend::monthsOverspent).reversed()
+                .thenComparing(Comparator.comparing(ItemOverspend::totalOverspentInr).reversed()));
+        return List.copyOf(report);
     }
 }

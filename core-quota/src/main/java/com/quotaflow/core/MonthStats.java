@@ -9,7 +9,8 @@ import java.util.List;
  * @param dynamicBudgetInr   sum of quotas of DYNAMIC items
  * @param dynamicSpentInr    spending recorded against DYNAMIC items
  * @param byItem             items with spending, largest first
- * @param last7Days          oldest first, ending today, zero-filled
+ * @param dailyDynamic       spend on DYNAMIC items for each day from the 1st to today, zero-filled
+ * @param dailyQuotaInr      dynamicBudget / days in the month: the even daily allowance
  * @param busiestDay         day with the highest spend this month, or null if nothing spent
  */
 public record MonthStats(
@@ -19,11 +20,24 @@ public record MonthStats(
         BigDecimal dynamicBudgetInr,
         BigDecimal dynamicSpentInr,
         List<ItemSpend> byItem,
-        List<DaySpend> last7Days,
+        List<DaySpend> dailyDynamic,
+        BigDecimal dailyQuotaInr,
         DaySpend busiestDay) {
 
-    /** @param sharePercent share of total month spending, 0-100 */
-    public record ItemSpend(BudgetItem item, BigDecimal spentInr, int sharePercent) {
+    /**
+     * @param sharePercent     share of total month spending, 0-100
+     * @param previousSpentInr what the item cost in the previous month (zero if none)
+     */
+    public record ItemSpend(BudgetItem item, BigDecimal spentInr, int sharePercent, BigDecimal previousSpentInr) {
+    }
+
+    /**
+     * @param monthsOverspent   months in which spend went beyond the item's monthly quota
+     * @param totalOverspentInr sum of those overspends
+     * @param monthsPenalised   overspent months the user chose to penalise
+     */
+    public record ItemOverspend(BudgetItem item, int monthsOverspent, BigDecimal totalOverspentInr,
+                                int monthsPenalised) {
     }
 
     public record DaySpend(LocalDate date, BigDecimal spentInr) {
