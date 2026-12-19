@@ -99,6 +99,11 @@ public class BudgetRepository {
         db.budgetItemDao().upsert(BudgetItemEntity.from(item, sortOrder));
     }
 
+    public void addItem(String name, BigDecimal monthlyQuotaInr, com.quotaflow.core.BudgetMode mode, int sortOrder) {
+        String id = java.util.UUID.randomUUID().toString();
+        db.budgetItemDao().upsert(BudgetItemEntity.from(new BudgetItem(id, name, monthlyQuotaInr, mode), sortOrder));
+    }
+
     public void setMonthIncome(YearMonth month, BigDecimal incomeInr) {
         db.settingsDao().upsertMonthIncome(MonthIncomeEntity.create(month.toString(), incomeInr));
     }

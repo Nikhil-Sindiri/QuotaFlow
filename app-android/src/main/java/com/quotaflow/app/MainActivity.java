@@ -108,7 +108,9 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
-        if (id == R.id.action_stats) {
+        if (id == R.id.action_add_item) {
+            showAddItemDialog();
+        } else if (id == R.id.action_stats) {
             startActivity(new Intent(this, StatsActivity.class));
         } else if (id == R.id.action_history) {
             startActivity(new Intent(this, ExpensesActivity.class));
@@ -239,6 +241,37 @@ public class MainActivity extends AppCompatActivity {
                                 .setAction("UNDO", v -> runThenReload(() -> repo.deleteExpense(expenseId)))
                                 .show());
                     });
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void showAddItemDialog() {
+        if (current == null) {
+            return;
+        }
+        EditText name = new EditText(this);
+        name.setHint("Name");
+        name.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText quota = UiUtil.decimalField(this, "Monthly quota (₹)", null);
+        CheckBox dynamic = new CheckBox(this);
+        dynamic.setText("Dynamic (divide remaining budget across remaining days)");
+        dynamic.setChecked(true);
+        int sortOrder = current.items().size();
+
+        new AlertDialog.Builder(this)
+                .setTitle("Add budget item")
+                .setView(form(name, quota, dynamic))
+                .setPositiveButton("Add", (d, w) -> {
+                    String label = name.getText().toString().trim();
+                    BigDecimal value = UiUtil.parseAmount(quota.getText());
+                    if (label.isEmpty() || value == null) {
+                        Toast.makeText(this, "Enter a name and a valid quota", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    BudgetMode mode = dynamic.isChecked() ? BudgetMode.DYNAMIC : BudgetMode.FIXED;
+                    runThenReload(() -> repo.addItem(label, value, mode, sortOrder));
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
