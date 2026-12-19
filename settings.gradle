@@ -1,0 +1,25 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'QuotaFlow'
+include ':core-quota'
+
+// app-android needs the Android SDK; skip it where none is present (e.g. plain IntelliJ).
+def sdkPresent = System.getenv('ANDROID_HOME') || System.getenv('ANDROID_SDK_ROOT') ||
+        file('local.properties').exists()
+if (sdkPresent) {
+    include ':app-android'
+}
