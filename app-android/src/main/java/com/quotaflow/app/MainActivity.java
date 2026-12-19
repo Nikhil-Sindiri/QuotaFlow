@@ -49,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView daily;
     private TextView todayLeft;
     private TextView meta;
+    private TextView split;
 
     private final ActivityResultLauncher<String> exportLauncher =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"),
@@ -74,6 +75,7 @@ public class MainActivity extends AppCompatActivity {
         daily = findViewById(R.id.daily);
         todayLeft = findViewById(R.id.todayLeft);
         meta = findViewById(R.id.meta);
+        split = findViewById(R.id.split);
         repo = new BudgetRepository(getApplicationContext());
 
         adapter = new ItemAdapter((q, position) -> showEditItemDialog(q.item(), position));
@@ -204,6 +206,16 @@ public class MainActivity extends AppCompatActivity {
         monthLabel.setText(YearMonth.from(today) + " · " + s.remainingDays() + " days left (incl. today)");
         daily.setText("Daily quota " + UiUtil.money(s.dailyQuotaInr()));
         todayLeft.setText("Left today " + UiUtil.money(s.todayLeftInr()));
+        BigDecimal fixed = BigDecimal.ZERO;
+        BigDecimal dynamic = BigDecimal.ZERO;
+        for (ItemQuota q : s.items()) {
+            if (q.item().mode() == BudgetMode.FIXED) {
+                fixed = fixed.add(q.item().monthlyQuotaInr());
+            } else {
+                dynamic = dynamic.add(q.item().monthlyQuotaInr());
+            }
+        }
+        split.setText("Fixed " + UiUtil.money(fixed) + "/mo · Dynamic " + UiUtil.money(dynamic) + "/mo");
         meta.setText("Income " + UiUtil.money(s.incomeInr())
                 + " · unallocated " + UiUtil.money(s.unallocatedInr()));
         adapter.submit(s.items());
