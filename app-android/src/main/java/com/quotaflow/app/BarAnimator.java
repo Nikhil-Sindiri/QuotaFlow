@@ -10,6 +10,8 @@ import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 /** Fills a progress bar with a spring, starting only once the bar is actually on screen. */
 final class BarAnimator {
+    private static final int SCALE = 1000;
+
     private BarAnimator() {
     }
 
@@ -27,7 +29,7 @@ final class BarAnimator {
 
                 @Override
                 public void setValue(LinearProgressIndicator bar, float value) {
-                    bar.setProgressCompat(Math.max(0, Math.min(100, Math.round(value))), false);
+                    bar.setProgressCompat(Math.max(0, Math.min(SCALE, Math.round(value))), false);
                 }
             };
 
@@ -45,16 +47,17 @@ final class BarAnimator {
             state.cancelWait.run();
             state.cancelWait = null;
         }
-        bar.setProgressCompat(from, false);
+        bar.setMax(SCALE);
+        bar.setProgressCompat(from * SCALE / 100, false);
         State s = state;
         Runnable start = () -> {
             s.cancelWait = null;
             if (onStart != null) {
                 onStart.run();
             }
-            SpringAnimation a = new SpringAnimation(bar, PROGRESS, to);
-            a.getSpring().setDampingRatio(0.75f).setStiffness(SpringForce.STIFFNESS_LOW);
-            a.setMinimumVisibleChange(0.5f);
+            SpringAnimation a = new SpringAnimation(bar, PROGRESS, to * SCALE / 100f);
+            a.getSpring().setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY).setStiffness(SpringForce.STIFFNESS_LOW);
+            a.setMinimumVisibleChange(1f);
             s.spring = a;
             a.start();
         };
@@ -66,7 +69,7 @@ final class BarAnimator {
     }
 
     /** Runs {@code action} the first time the view is visible on screen; the returned Runnable cancels. */
-    private static Runnable onceVisible(View v, Runnable action) {
+    static Runnable onceVisible(View v, Runnable action) {
         boolean[] done = {false};
         Rect rect = new Rect();
         ViewTreeObserver.OnScrollChangedListener[] scroll = new ViewTreeObserver.OnScrollChangedListener[1];

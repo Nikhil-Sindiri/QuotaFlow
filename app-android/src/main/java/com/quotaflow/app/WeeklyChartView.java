@@ -4,6 +4,9 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
+import androidx.dynamicanimation.animation.FloatPropertyCompat;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 import android.graphics.RectF;
 import android.view.View;
 import com.google.android.material.color.MaterialColors;
@@ -70,6 +73,21 @@ class WeeklyChartView extends View {
     private final Paint bar = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mark = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float grow;
+    private SpringAnimation spring;
+    private Runnable cancelWait;
+    private static final FloatPropertyCompat<WeeklyChartView> GROW = new FloatPropertyCompat<>("grow") {
+        @Override
+        public float getValue(WeeklyChartView v) {
+            return v.grow;
+        }
+
+        @Override
+        public void setValue(WeeklyChartView v, float value) {
+            v.grow = value;
+            v.invalidate();
+        }
+    };
     private final int over;
     private final int muted;
     private final int onSurface;
@@ -86,6 +104,37 @@ class WeeklyChartView extends View {
         mark.setStrokeWidth(UiUtil.dp(context, 2));
         mark.setPathEffect(new DashPathEffect(new float[] {UiUtil.dp(context, 5), UiUtil.dp(context, 3)}, 0));
         text.setTextAlign(Paint.Align.CENTER);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        grow = 0f;
+        if (spring != null) {
+            spring.cancel();
+        }
+        if (cancelWait != null) {
+            cancelWait.run();
+        }
+        cancelWait = BarAnimator.onceVisible(this, () -> {
+            cancelWait = null;
+            spring = new SpringAnimation(this, GROW, 1f);
+            spring.getSpring().setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY).setStiffness(SpringForce.STIFFNESS_VERY_LOW);
+            spring.setMinimumVisibleChange(1f / 400f);
+            spring.start();
+        });
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (spring != null) {
+            spring.cancel();
+        }
+        if (cancelWait != null) {
+            cancelWait.run();
+            cancelWait = null;
+        }
     }
 
     private static String compact(BigDecimal v) {
@@ -116,11 +165,12 @@ class WeeklyChartView extends View {
         for (int i = 0; i < weeks.size(); i++) {
             Week w = weeks.get(i);
             float cx = i * slot + slot / 2;
-            float h = (float) (w.spent.doubleValue() / max * chartH);
+            float t = Math.max(0f, Math.min(1.08f, grow * (1 + 0.3f * (weeks.size() - 1)) - 0.3f * i));
+            float h = (float) (w.spent.doubleValue() / max * chartH) * t;
             float baseY = top + chartH;
             float y = baseY;
             for (java.util.Map.Entry<String, BigDecimal> seg : w.byItem.entrySet()) {
-                float segH = (float) (seg.getValue().doubleValue() / max * chartH);
+                float segH = (float) (seg.getValue().doubleValue() / max * chartH) * t;
                 bar.setColor(colors.get(seg.getKey()));
                 canvas.drawRect(cx - barW / 2, y - segH, cx + barW / 2, y, bar);
                 y -= segH;
@@ -130,6 +180,7 @@ class WeeklyChartView extends View {
             canvas.drawLine(cx - barW * 0.75f, markY, cx + barW * 0.75f, markY, mark);
 
             text.setColor(w.isOver() ? over : onSurface);
+            text.setAlpha((int) (255 * Math.min(1f, t)));
             text.setTextSize(UiUtil.dp(c, 11));
             canvas.drawText(compact(w.spent), cx, Math.min(baseY - h, markY) - UiUtil.dp(c, 5), text);
             text.setColor(onSurface);

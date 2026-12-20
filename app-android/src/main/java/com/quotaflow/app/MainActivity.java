@@ -354,34 +354,28 @@ public class MainActivity extends AppCompatActivity {
         for (ItemQuota q : items) {
             names.add(q.item().name());
         }
-        Spinner spinner = new Spinner(this);
-        spinner.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, names));
+        DropdownField picker = new DropdownField(this, "Budget item", names);
         EditText amount = UiUtil.decimalField(this, "Amount (₹) *", null);
         EditText note = UiUtil.noteField(this, "Note (optional)", null);
 
-        LinearLayout box = form(spinner, amount, note);
-        UiUtil.showValidated(new QfDialog(this)
-                .setTitle("Add expense")
-                .setView(box)
-                .setPositiveButton("Add", null)
-                .setNegativeButton("Cancel", null), () -> {
-                    BigDecimal value = UiUtil.requiredAmount(amount, false);
-                    if (value == null) {
-                        return false;
-                    }
-                    String itemId = items.get(spinner.getSelectedItemPosition()).item().id();
-                    String text = note.getText().toString().trim();
-                    io.execute(() -> {
-                        long expenseId = repo.addExpense(itemId, LocalDate.now(), value,
-                                text.isEmpty() ? null : text);
-                        reload();
-                        runOnUiThread(() -> Snackbar.make(findViewById(R.id.root),
-                                        "Added " + UiUtil.money(value), Snackbar.LENGTH_LONG)
-                                .setAction("UNDO", v -> runThenReload(() -> repo.deleteExpense(expenseId)))
-                                .show());
-                    });
-                    return true;
-                });
+        MorphSheet.show(this, findViewById(R.id.addExpense), "Add expense", form(picker, amount, note), "Add", () -> {
+            BigDecimal value = UiUtil.requiredAmount(amount, false);
+            if (value == null) {
+                return false;
+            }
+            String itemId = items.get(picker.selectedIndex()).item().id();
+            String text = note.getText().toString().trim();
+            io.execute(() -> {
+                long expenseId = repo.addExpense(itemId, LocalDate.now(), value,
+                        text.isEmpty() ? null : text);
+                reload();
+                runOnUiThread(() -> Snackbar.make(findViewById(R.id.root),
+                                "Added " + UiUtil.money(value), Snackbar.LENGTH_LONG)
+                        .setAction("UNDO", v -> runThenReload(() -> repo.deleteExpense(expenseId)))
+                        .show());
+            });
+            return true;
+        });
     }
 
     private void showAddItemDialog() {

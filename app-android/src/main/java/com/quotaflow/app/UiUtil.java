@@ -89,6 +89,13 @@ final class UiUtil {
         return field;
     }
 
+    static android.graphics.drawable.GradientDrawable rounded(int color, int radiusPx) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radiusPx);
+        return d;
+    }
+
     static EditText decimalField(Context context, String hint, String initial) {
         return textField(context, hint, initial,
                 InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
