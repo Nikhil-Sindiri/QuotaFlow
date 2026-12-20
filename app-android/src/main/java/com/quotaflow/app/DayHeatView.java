@@ -146,12 +146,18 @@ class DayHeatView extends View {
             double t = amount == null ? 0 : Math.min(1, amount.doubleValue() / max);
             boolean future = !usable(d);
             int alpha = amount == null ? 0 : (int) (40 + 190 * t);
-            fill.setColor(primary);
-            fill.setAlpha(alpha);
+            if (amount == null && !future) {
+                // A day inside the history with nothing spent: a quiet neutral cell, tappable.
+                fill.setColor(onSurface);
+                fill.setAlpha(22);
+            } else {
+                fill.setColor(primary);
+                fill.setAlpha(alpha);
+            }
             float r = UiUtil.dp(getContext(), 12);
             canvas.drawRoundRect(rect, r, r, fill);
             text.setColor(alpha > 150 ? onPrimary : onSurface);
-            text.setAlpha(future ? 90 : 255);
+            text.setAlpha(future ? 70 : 255);
             text.setFakeBoldText(d.equals(today));
             canvas.drawText(String.valueOf(day), rect.centerX(), rect.centerY() + text.getTextSize() / 3, text);
             if (d.equals(today)) {

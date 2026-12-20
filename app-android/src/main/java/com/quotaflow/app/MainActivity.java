@@ -277,6 +277,7 @@ public class MainActivity extends AppCompatActivity {
         ring.setFraction(used, replayHero);
         if (replayHero) {
             replayHero = false;
+            adapter.replayBars();
             View leftView = findViewById(R.id.heroLeft);
             leftView.setPivotX(0f);
             leftView.setRotation(-5f);

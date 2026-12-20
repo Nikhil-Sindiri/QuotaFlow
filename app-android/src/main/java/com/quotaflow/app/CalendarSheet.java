@@ -96,6 +96,13 @@ final class CalendarSheet {
         dayLp.topMargin = UiUtil.dp(activity, 12);
         box.addView(days, dayLp);
 
+        TextView key = new TextView(activity);
+        key.setText("Tinted = spent (darker = more) · grey cell = nothing spent · faint = outside your history");
+        key.setTextSize(11);
+        key.setTextColor(MaterialColors.getColor(key, com.google.android.material.R.attr.colorOnSurfaceVariant));
+        key.setPadding(0, UiUtil.dp(activity, 6), 0, 0);
+        box.addView(key);
+
         detailTitle = new TextView(activity);
         detailTitle.setTextSize(15);
         detailTitle.setTypeface(detailTitle.getTypeface(), Typeface.BOLD);

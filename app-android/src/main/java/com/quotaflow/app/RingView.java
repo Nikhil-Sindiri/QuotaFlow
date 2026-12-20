@@ -18,6 +18,7 @@ public class RingView extends View {
     private final RectF box = new RectF();
     private float shown;
     private float target;
+    private SpringAnimation running;
 
     private final FloatPropertyCompat<RingView> property = new FloatPropertyCompat<>("ring") {
         @Override
@@ -46,9 +47,14 @@ public class RingView extends View {
         if (fromZero) {
             shown = 0f;
         }
-        SpringAnimation a = new SpringAnimation(this, property, Math.min(target, 1f));
-        a.getSpring().setDampingRatio(0.62f).setStiffness(SpringForce.STIFFNESS_VERY_LOW);
-        a.start();
+        if (running != null) {
+            running.cancel();
+        }
+        running = new SpringAnimation(this, property, Math.min(target, 1f));
+        running.getSpring().setDampingRatio(0.62f).setStiffness(SpringForce.STIFFNESS_VERY_LOW);
+        // Values here run 0..1, so the default 1-unit "visible change" would end the spring instantly.
+        running.setMinimumVisibleChange(1f / 400f);
+        running.start();
         invalidate();
     }
 

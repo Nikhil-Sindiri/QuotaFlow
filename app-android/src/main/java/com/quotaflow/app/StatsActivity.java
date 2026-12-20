@@ -229,7 +229,7 @@ public class StatsActivity extends AppCompatActivity {
         box.addView(line(left, right));
         LinearProgressIndicator bar = new LinearProgressIndicator(this);
         bar.setMax(100);
-        bar.setProgressCompat(Math.max(0, Math.min(100, percent)), false);
+        BarAnimator.fill(bar, 0, Math.max(0, Math.min(100, percent)), true, null);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = UiUtil.dp(this, 4);

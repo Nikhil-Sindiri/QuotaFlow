@@ -53,6 +53,13 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
         this.deleteListener = deleteListener;
     }
 
+    private final java.util.Map<String, Integer> shown = new java.util.HashMap<>();
+
+    /** Forget what was shown so every bar fills from empty again the next time it is on screen. */
+    void replayBars() {
+        shown.clear();
+    }
+
     void submit(List<ItemQuota> items, Map<String, List<ExpenseEntity>> recentExpenses) {
         data.clear();
         data.addAll(items);
@@ -129,7 +136,10 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
             int tone = UiUtil.statusColor(h.itemView.getContext(), q.isOverspent() ? 1f : used);
             h.progress.setIndicatorColor(tone);
             h.progress.setTrackColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tone, 45));
-            h.progress.setProgressCompat(percent, false);
+            String id = q.item().id();
+            Integer before = shown.get(id);
+            BarAnimator.fill(h.progress, before == null ? 0 : before, percent, before == null,
+                    () -> shown.put(id, percent));
         }
         // The tile grows to offer the penalty only while it applies (or to undo one already set).
         boolean offer = !readOnly && dynamic && (q.isOverspent() || q.penalizedThisMonth());
