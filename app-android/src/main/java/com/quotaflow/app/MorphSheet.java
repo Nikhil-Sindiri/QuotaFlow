@@ -3,6 +3,7 @@ package com.quotaflow.app;
 import android.animation.ArgbEvaluator;
 import android.app.Activity;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -18,6 +19,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.dynamicanimation.animation.DynamicAnimation;
 import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
@@ -49,8 +52,21 @@ class MorphSheet extends FrameLayout {
         }
     };
 
+    private static final FloatPropertyCompat<MorphSheet> IME_PAD = new FloatPropertyCompat<>("imePad") {
+        @Override
+        public float getValue(MorphSheet s) {
+            return s.getPaddingBottom();
+        }
+
+        @Override
+        public void setValue(MorphSheet s, float v) {
+            s.setPadding(0, 0, 0, Math.round(v));
+        }
+    };
+
     private final LinearLayout card;
     private final View origin;
+    private final QfDialog spec;
     private final RectF from = new RectF();
     private final RectF rect = new RectF();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -63,43 +79,81 @@ class MorphSheet extends FrameLayout {
     private boolean closing;
     private SpringAnimation morph;
 
-    static MorphSheet show(Activity activity, View origin, String title, View body, String positive, Submit submit) {
-        MorphSheet sheet = new MorphSheet(activity, origin, title, body, positive, submit);
-        ViewGroup content = activity.findViewById(android.R.id.content);
+    private static float lastX = -1;
+    private static float lastY = -1;
+
+    /** Remembers where the user last touched so dialogs can grow out of that spot. */
+    static void trackTouch(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            lastX = e.getRawX();
+            lastY = e.getRawY();
+        }
+    }
+
+    static MorphSheet show(QfDialog spec, View origin) {
+        MorphSheet sheet = new MorphSheet(spec, origin);
+        ViewGroup content = spec.activity.findViewById(android.R.id.content);
         content.addView(sheet, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         sheet.post(sheet::open);
         return sheet;
     }
 
-    private MorphSheet(Activity activity, View origin, String title, View body, String positive, Submit submit) {
-        super(activity);
+    private MorphSheet(QfDialog spec, View origin) {
+        super(spec.activity);
+        Activity activity = spec.activity;
+        this.spec = spec;
         this.origin = origin;
         setWillNotDraw(false);
         setClickable(true);
-        setOnClickListener(v -> close());
+        setOnClickListener(v -> {
+            if (spec.cancelable) {
+                cancel();
+            }
+        });
         fromColor = MaterialColors.getColor(activity, com.google.android.material.R.attr.colorPrimary, Color.RED);
         toColor = MaterialColors.getColor(activity, com.google.android.material.R.attr.colorSurface, Color.WHITE);
-        fromRadius = origin.getHeight() / 2f;
+        fromRadius = origin != null ? origin.getHeight() / 2f : UiUtil.dp(activity, 24);
         toRadius = UiUtil.dp(activity, 28);
 
         card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
         card.setAlpha(0f);
-        card.addView(header(activity, title));
-        card.addView(body);
-        card.addView(buttons(activity, positive, submit));
+        card.addView(header(activity, String.valueOf(spec.title)));
+        if (spec.message != null) {
+            TextView m = new TextView(activity);
+            m.setText(spec.message);
+            m.setTextSize(15);
+            m.setTextColor(MaterialColors.getColor(activity,
+                    com.google.android.material.R.attr.colorOnSurfaceVariant, Color.DKGRAY));
+            m.setPadding(UiUtil.dp(activity, 24), UiUtil.dp(activity, 4), UiUtil.dp(activity, 24), UiUtil.dp(activity, 8));
+            card.addView(m);
+        }
+        if (spec.body != null) {
+            card.addView(spec.body);
+        }
+        card.addView(buttons(activity));
         LayoutParams lp = new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER);
         int margin = UiUtil.dp(activity, 20);
         lp.setMargins(margin, margin, margin, margin);
         addView(card, lp);
+        ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
+            float ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            SpringAnimation lift = new SpringAnimation(this, IME_PAD, ime);
+            lift.getSpring().setDampingRatio(SpringForce.DAMPING_RATIO_LOW_BOUNCY).setStiffness(SpringForce.STIFFNESS_LOW);
+            lift.setMinimumVisibleChange(1f);
+            lift.start();
+            return insets;
+        });
 
         back = new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                close();
+                if (spec.cancelable) {
+                    cancel();
+                }
             }
         };
         if (activity instanceof ComponentActivity) {
@@ -128,24 +182,67 @@ class MorphSheet extends FrameLayout {
         return head;
     }
 
-    private View buttons(Context c, String positive, Submit submit) {
+    private View buttons(Context c) {
+        boolean stacked = spec.neutral != null && spec.positive != null && spec.negative != null
+                && spec.positive.length() + spec.negative.length() + spec.neutral.length() > 28;
         LinearLayout row = new LinearLayout(c);
-        row.setGravity(Gravity.END);
+        row.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         row.setPadding(UiUtil.dp(c, 16), UiUtil.dp(c, 16), UiUtil.dp(c, 20), UiUtil.dp(c, 16));
-        MaterialButton cancel = new MaterialButton(c, null, com.google.android.material.R.attr.borderlessButtonStyle);
-        cancel.setText("Cancel");
-        cancel.setOnClickListener(v -> close());
-        MaterialButton ok = new MaterialButton(c);
-        ok.setText(positive);
-        ok.setOnClickListener(v -> {
-            if (submit.onSubmit()) {
+        MaterialButton ok = null;
+        if (spec.positive != null) {
+            ok = new MaterialButton(c);
+            ok.setText(spec.positive);
+            ok.setOnClickListener(v -> {
+                if (spec.validator != null) {
+                    if (spec.validator.getAsBoolean()) {
+                        close();
+                    }
+                    return;
+                }
+                if (spec.positiveListener != null) {
+                    spec.positiveListener.onClick(null, DialogInterface.BUTTON_POSITIVE);
+                }
                 close();
+            });
+            Springs.squish(ok);
+        }
+        MaterialButton no = textButton(c, spec.negative, spec.negativeListener, DialogInterface.BUTTON_NEGATIVE);
+        MaterialButton mid = textButton(c, spec.neutral, spec.neutralListener, DialogInterface.BUTTON_NEUTRAL);
+        if (stacked) {
+            row.setGravity(Gravity.CENTER_HORIZONTAL);
+            for (View v : new View[] {ok, no, mid}) {
+                row.addView(v, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
             }
-        });
-        Springs.squish(ok);
-        row.addView(cancel);
-        row.addView(ok);
+        } else {
+            row.setGravity(Gravity.END);
+            if (mid != null) {
+                row.addView(mid);
+                row.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));
+            }
+            if (no != null) {
+                row.addView(no);
+            }
+            if (ok != null) {
+                row.addView(ok);
+            }
+        }
         return row;
+    }
+
+    private MaterialButton textButton(Context c, CharSequence text, DialogInterface.OnClickListener l, int which) {
+        if (text == null) {
+            return null;
+        }
+        MaterialButton b = new MaterialButton(c, null, com.google.android.material.R.attr.borderlessButtonStyle);
+        b.setText(text);
+        b.setOnClickListener(v -> {
+            if (l != null) {
+                l.onClick(null, which);
+            }
+            close();
+        });
+        return b;
     }
 
     private void attachDrag(View handle) {
@@ -189,11 +286,22 @@ class MorphSheet extends FrameLayout {
     private void open() {
         int[] o = new int[2];
         int[] h = new int[2];
-        origin.getLocationInWindow(o);
         getLocationInWindow(h);
-        from.set(o[0] - h[0], o[1] - h[1], o[0] - h[0] + origin.getWidth(), o[1] - h[1] + origin.getHeight());
-        origin.setAlpha(0f);
+        if (origin != null) {
+            origin.getLocationInWindow(o);
+            from.set(o[0] - h[0], o[1] - h[1], o[0] - h[0] + origin.getWidth(), o[1] - h[1] + origin.getHeight());
+            origin.setAlpha(0f);
+        } else {
+            float r = UiUtil.dp(getContext(), 24);
+            float x = (lastX < 0 ? getResources().getDisplayMetrics().widthPixels / 2f : lastX) - h[0];
+            float y = (lastY < 0 ? getResources().getDisplayMetrics().heightPixels / 2f : lastY) - h[1];
+            from.set(x - r, y - r, x + r, y + r);
+        }
         animateTo(1f, 0.7f, 320f, null);
+    }
+
+    private void cancel() {
+        close();
     }
 
     void close() {
@@ -206,8 +314,13 @@ class MorphSheet extends FrameLayout {
         Springs.spring(card, DynamicAnimation.TRANSLATION_Y, 0f, SpringForce.DAMPING_RATIO_NO_BOUNCY,
                 SpringForce.STIFFNESS_MEDIUM).start();
         animateTo(0f, SpringForce.DAMPING_RATIO_NO_BOUNCY, 600f, () -> {
-            origin.setAlpha(1f);
+            if (origin != null) {
+                origin.setAlpha(1f);
+            }
             back.remove();
+            if (spec.dismissListener != null) {
+                spec.dismissListener.onDismiss(null);
+            }
             ((ViewGroup) getParent()).removeView(this);
         });
     }

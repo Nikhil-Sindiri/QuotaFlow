@@ -143,6 +143,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        MorphSheet.trackTouch(ev);
+        return super.dispatchTouchEvent(ev);
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         io.shutdown();
@@ -358,7 +364,12 @@ public class MainActivity extends AppCompatActivity {
         EditText amount = UiUtil.decimalField(this, "Amount (₹) *", null);
         EditText note = UiUtil.noteField(this, "Note (optional)", null);
 
-        MorphSheet.show(this, findViewById(R.id.addExpense), "Add expense", form(picker, amount, note), "Add", () -> {
+        UiUtil.showValidated(new QfDialog(this)
+                .setOrigin(findViewById(R.id.addExpense))
+                .setTitle("Add expense")
+                .setView(form(picker, amount, note))
+                .setPositiveButton("Add", null)
+                .setNegativeButton("Cancel", null), () -> {
             BigDecimal value = UiUtil.requiredAmount(amount, false);
             if (value == null) {
                 return false;

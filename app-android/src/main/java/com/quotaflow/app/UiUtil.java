@@ -12,7 +12,6 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
-import androidx.appcompat.app.AlertDialog;
 import java.math.BigDecimal;
 import java.util.function.BooleanSupplier;
 import java.text.NumberFormat;
@@ -183,14 +182,7 @@ final class UiUtil {
      * Shows the dialog; the positive button only dismisses it when {@code onConfirm} returns true,
      * so invalid input stays on screen with its inline errors. The builder needs a positive button label.
      */
-    static AlertDialog showValidated(AlertDialog.Builder builder, BooleanSupplier onConfirm) {
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            if (onConfirm.getAsBoolean()) {
-                dialog.dismiss();
-            }
-        });
-        return dialog;
+    static MorphSheet showValidated(QfDialog builder, BooleanSupplier onConfirm) {
+        return builder.validate(onConfirm).show();
     }
 }
