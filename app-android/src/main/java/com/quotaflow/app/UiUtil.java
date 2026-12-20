@@ -28,6 +28,13 @@ final class UiUtil {
         return m.format(java.time.format.DateTimeFormatter.ofPattern("MMMM yyyy", java.util.Locale.getDefault()));
     }
 
+    /** Green below 75% of a budget used, amber up to 100%, rose once it is exceeded. */
+    static int statusColor(Context context, float fractionUsed) {
+        int res = fractionUsed >= 1f ? R.color.status_bad : fractionUsed >= 0.75f ? R.color.status_warn
+                : R.color.status_good;
+        return androidx.core.content.ContextCompat.getColor(context, res);
+    }
+
     static String money(BigDecimal value) {
         NumberFormat nf = NumberFormat.getNumberInstance(INDIA);
         nf.setMinimumFractionDigits(2);

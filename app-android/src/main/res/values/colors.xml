@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hero_start">#FFC4B0</color>
+    <color name="hero_end">#FFE2D3</color>
+    <color name="hero_on">#3B130C</color>
+    <color name="hero_on_inverse">#FFF1EA</color>
+    <color name="hero_chip">#59FFFFFF</color>
+    <color name="status_good">#3F8A5B</color>
+    <color name="status_warn">#C98100</color>
+    <color name="status_bad">#B3263E</color>
+</resources>

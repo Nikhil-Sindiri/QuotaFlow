@@ -88,6 +88,7 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
     @Override
     public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_row, parent, false);
+        Springs.squish(v);
         return new Holder(v);
     }
 
@@ -124,7 +125,10 @@ class ItemAdapter extends RecyclerView.Adapter<ItemAdapter.Holder> {
                     ? (q.spentInMonthInr().signum() > 0 ? 100 : 0)
                     : q.spentInMonthInr().multiply(BigDecimal.valueOf(100))
                             .divide(quota, 0, RoundingMode.HALF_UP).min(BigDecimal.valueOf(100)).intValue();
-            h.progress.setIndicatorColor(q.isOverspent() ? error : primary);
+            float used = quota.signum() == 0 ? (percent > 0 ? 1f : 0f) : percent / 100f;
+            int tone = UiUtil.statusColor(h.itemView.getContext(), q.isOverspent() ? 1f : used);
+            h.progress.setIndicatorColor(tone);
+            h.progress.setTrackColor(androidx.core.graphics.ColorUtils.setAlphaComponent(tone, 45));
             h.progress.setProgressCompat(percent, false);
         }
         // The tile grows to offer the penalty only while it applies (or to undo one already set).

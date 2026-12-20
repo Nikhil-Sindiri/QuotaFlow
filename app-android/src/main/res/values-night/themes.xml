@@ -1,9 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.QuotaFlow" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#4DB6AC</item>
-        <item name="colorOnPrimary">#00201C</item>
-        <item name="colorPrimaryContainer">#004D43</item>
-        <item name="colorOnPrimaryContainer">#B2DFDB</item>
+        <item name="colorPrimary">#FFB4A5</item>
+        <item name="colorOnPrimary">#571E12</item>
+        <item name="colorPrimaryContainer">#7A3426</item>
+        <item name="colorOnPrimaryContainer">#FFDAD2</item>
+        <item name="colorSecondary">#E7BDB0</item>
+        <item name="colorSecondaryContainer">#5D4037</item>
+        <item name="colorOnSecondaryContainer">#FFDAD2</item>
+        <item name="colorTertiary">#8BCB9F</item>
+        <item name="colorError">#FFB2BE</item>
+        <item name="android:colorBackground">#1F1614</item>
+        <item name="colorSurface">#1F1614</item>
+        <item name="colorOnSurface">#F3DED8</item>
+        <item name="colorSurfaceVariant">#53433E</item>
+        <item name="colorOnSurfaceVariant">#D8C2BB</item>
+        <item name="colorSurfaceContainerLowest">#170F0D</item>
+        <item name="colorSurfaceContainerLow">#291F1C</item>
+        <item name="colorSurfaceContainer">#2E2320</item>
+        <item name="colorSurfaceContainerHigh">#392D2A</item>
+        <item name="colorSurfaceContainerHighest">#443835</item>
+        <item name="colorOutline">#A08C85</item>
+        <item name="colorOutlineVariant">#53433E</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.QF.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.QF.Large</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.QF.Dialog</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
 </resources>

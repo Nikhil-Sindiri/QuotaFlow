@@ -54,9 +54,10 @@ public class MainActivity extends AppCompatActivity {
     private YearMonth viewing;
     private YearMonth viewedMonth = YearMonth.now();
     private YearMonth earliestMonth = YearMonth.now();
+    private LocalDate earliestDate = LocalDate.now();
     private TextView monthLabel;
-    private TextView meta;
-    private TextView split;
+    private RingView ring;
+    private boolean replayHero = true;
 
     private final ActivityResultLauncher<String> exportLauncher =
             registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"),
@@ -79,12 +80,15 @@ public class MainActivity extends AppCompatActivity {
         UiUtil.applySystemBarInsets(findViewById(R.id.root));
         setSupportActionBar(findViewById(R.id.toolbar));
         monthLabel = findViewById(R.id.monthLabel);
-        meta = findViewById(R.id.meta);
+        ring = findViewById(R.id.ring);
         findViewById(R.id.editIncome).setOnClickListener(v -> showIncomeDialog());
         findViewById(R.id.prevMonth).setOnClickListener(v -> showMonth(viewedMonth.minusMonths(1)));
         findViewById(R.id.nextMonth).setOnClickListener(v -> showMonth(viewedMonth.plusMonths(1)));
         findViewById(R.id.monthPicker).setOnClickListener(v -> showMonthPicker());
-        split = findViewById(R.id.split);
+        for (int id : new int[] {R.id.addExpense, R.id.addItem, R.id.statsButton, R.id.exportButton,
+                R.id.importButton, R.id.editIncome, R.id.monthPicker}) {
+            Springs.squish(findViewById(id));
+        }
         repo = new BudgetRepository(getApplicationContext());
 
         adapter = new ItemAdapter((q, position) -> showEditItemDialog(q.item(), position),
@@ -115,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        replayHero = true;
         io.execute(this::reload);
         scheduleMidnightRefresh();
     }
@@ -144,7 +149,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void confirmImport() {
-        new MaterialAlertDialogBuilder(this)
+        new QfDialog(this)
                 .setTitle("Import backup")
                 .setMessage("This replaces ALL current data with the backup file.")
                 .setPositiveButton("Choose file",
@@ -202,8 +207,10 @@ public class MainActivity extends AppCompatActivity {
         Map<String, List<ExpenseEntity>> recent = past
                 ? repo.loadMonthExpenses(month) : repo.loadRecentExpenses(5);
         YearMonth earliest = repo.earliestMonth(now);
+        LocalDate earliestDay = repo.earliestDate(LocalDate.now());
         runOnUiThread(() -> {
             earliestMonth = earliest;
+            earliestDate = earliestDay;
             viewedMonth = month;
             render(month, past, s, recent);
             if (setup) {
@@ -225,49 +232,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showMonthPicker() {
-        YearMonth now = YearMonth.now();
-        android.widget.NumberPicker monthPicker = new android.widget.NumberPicker(this);
-        android.widget.NumberPicker yearPicker = new android.widget.NumberPicker(this);
-        yearPicker.setMinValue(earliestMonth.getYear());
-        yearPicker.setMaxValue(now.getYear());
-        yearPicker.setValue(viewedMonth.getYear());
-        yearPicker.setWrapSelectorWheel(false);
-        monthPicker.setWrapSelectorWheel(false);
-        Runnable limitMonths = () -> {
-            int year = yearPicker.getValue();
-            int min = year == earliestMonth.getYear() ? earliestMonth.getMonthValue() : 1;
-            int max = year == now.getYear() ? now.getMonthValue() : 12;
-            int keep = Math.max(min, Math.min(max, monthPicker.getValue()));
-            monthPicker.setDisplayedValues(null);
-            monthPicker.setMinValue(min);
-            monthPicker.setMaxValue(max);
-            String[] names = new String[max - min + 1];
-            for (int m = min; m <= max; m++) {
-                names[m - min] = java.time.Month.of(m).getDisplayName(java.time.format.TextStyle.FULL,
-                        java.util.Locale.getDefault());
+        Map<String, String> names = new java.util.HashMap<>();
+        if (current != null) {
+            for (ItemQuota q : current.items()) {
+                names.put(q.item().id(), q.item().name());
             }
-            monthPicker.setDisplayedValues(names);
-            monthPicker.setValue(keep);
-        };
-        monthPicker.setMinValue(1);
-        monthPicker.setMaxValue(1);
-        monthPicker.setValue(viewedMonth.getMonthValue());
-        limitMonths.run();
-        monthPicker.setValue(viewedMonth.getMonthValue());
-        yearPicker.setOnValueChangedListener((picker, oldVal, newVal) -> limitMonths.run());
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(android.view.Gravity.CENTER);
-        row.setPadding(0, UiUtil.dp(this, 16), 0, 0);
-        row.addView(monthPicker);
-        row.addView(yearPicker);
-        new MaterialAlertDialogBuilder(this)
-                .setTitle("Go to month")
-                .setView(row)
-                .setPositiveButton("Go", (d, w) ->
-                        showMonth(YearMonth.of(yearPicker.getValue(), monthPicker.getValue())))
-                .setNegativeButton("Cancel", null)
-                .show();
+        }
+        new CalendarSheet(this, repo, io, names, earliestDate, YearMonth.now(), viewedMonth, this::showMonth).show();
+    }
+
+    private static String whole(BigDecimal v) {
+        return UiUtil.money(v.setScale(0, java.math.RoundingMode.HALF_UP)).replaceAll("\\.00$", "");
     }
 
     private void render(YearMonth month, boolean past, MonthSummary s, Map<String, List<ExpenseEntity>> recent) {
@@ -291,13 +266,42 @@ public class MainActivity extends AppCompatActivity {
                 dynamic = dynamic.add(q.item().monthlyQuotaInr());
             }
         }
-        split.setText("Fixed " + UiUtil.money(fixed) + "/mo · Dynamic " + UiUtil.money(dynamic) + "/mo");
-        meta.setText("Income " + UiUtil.money(s.incomeInr()));
-        ((TextView) findViewById(R.id.unallocated)).setText("Unallocated " + UiUtil.money(s.unallocatedInr()));
-        adapter.submit(s.items(), recent);
-        if (s.items().isEmpty()) {
-            split.setText("No budget items yet. Tap \"+ Add budget item\" below.");
+        BigDecimal dynamicSpent = BigDecimal.ZERO;
+        for (ItemQuota q : s.items()) {
+            if (q.item().mode() == BudgetMode.DYNAMIC) {
+                dynamicSpent = dynamicSpent.add(q.spentInMonthInr());
+            }
         }
+        BigDecimal left = dynamic.subtract(dynamicSpent);
+        float used = dynamic.signum() == 0 ? 0f : dynamicSpent.floatValue() / dynamic.floatValue();
+        ring.setFraction(used, replayHero);
+        if (replayHero) {
+            replayHero = false;
+            View leftView = findViewById(R.id.heroLeft);
+            leftView.setPivotX(0f);
+            leftView.setRotation(-5f);
+            leftView.setScaleX(0.9f);
+            leftView.setScaleY(0.9f);
+            leftView.postDelayed(() -> {
+                Springs.spring(leftView, androidx.dynamicanimation.animation.DynamicAnimation.ROTATION, 0f, 0.18f,
+                        androidx.dynamicanimation.animation.SpringForce.STIFFNESS_LOW).start();
+                Springs.spring(leftView, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X, 1f, 0.3f,
+                        androidx.dynamicanimation.animation.SpringForce.STIFFNESS_LOW).start();
+                Springs.spring(leftView, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, 1f, 0.3f,
+                        androidx.dynamicanimation.animation.SpringForce.STIFFNESS_LOW).start();
+            }, 650);
+        }
+        ((TextView) findViewById(R.id.ringPercent)).setText(Math.round(used * 100) + "%");
+        TextView heroLeft = (TextView) findViewById(R.id.heroLeft);
+        heroLeft.setText(whole(left));
+        ((TextView) findViewById(R.id.heroSub)).setText("of " + whole(dynamic) + (past ? "" : " · " + s.remainingDays() + " days left"));
+        ((TextView) findViewById(R.id.incomeValue)).setText(whole(s.incomeInr()));
+        ((TextView) findViewById(R.id.fixedValue)).setText(whole(fixed));
+        ((TextView) findViewById(R.id.unallocatedValue)).setText(whole(s.unallocatedInr()));
+        TextView hint = findViewById(R.id.heroHint);
+        hint.setVisibility(s.items().isEmpty() ? View.VISIBLE : View.GONE);
+        hint.setText("No budget items yet. Tap \"+ Add budget item\" below.");
+        adapter.submit(s.items(), recent);
     }
 
     private void showSetupDialog() {
@@ -306,9 +310,9 @@ public class MainActivity extends AppCompatActivity {
         }
         setupShowing = true;
         EditText income = UiUtil.decimalField(this, "Monthly take-home income (₹)", null);
-        new MaterialAlertDialogBuilder(this)
+        new QfDialog(this)
                 .setTitle("Welcome! Let's set up")
-                .setMessage("Enter your monthly income. You can change it any time by tapping the income on the green card.")
+                .setMessage("Enter your monthly income. You can change it any time by tapping Income on the top card.")
                 .setView(form(income))
                 .setCancelable(false)
                 .setPositiveButton("Use starter categories", (d, w) -> finishSetup(income, true))
@@ -355,7 +359,7 @@ public class MainActivity extends AppCompatActivity {
         EditText note = UiUtil.noteField(this, "Note (optional)", null);
 
         LinearLayout box = form(spinner, amount, note);
-        UiUtil.showValidated(new MaterialAlertDialogBuilder(this)
+        UiUtil.showValidated(new QfDialog(this)
                 .setTitle("Add expense")
                 .setView(box)
                 .setPositiveButton("Add", null)
@@ -390,7 +394,7 @@ public class MainActivity extends AppCompatActivity {
         dynamic.setChecked(true);
         int sortOrder = current.items().size();
 
-        UiUtil.showValidated(new MaterialAlertDialogBuilder(this)
+        UiUtil.showValidated(new QfDialog(this)
                 .setTitle("Add budget item")
                 .setView(form(name, quota, dynamic))
                 .setPositiveButton("Add", null)
@@ -412,7 +416,7 @@ public class MainActivity extends AppCompatActivity {
         dynamic.setText("Dynamic (divide remaining budget across remaining days)");
         dynamic.setChecked(item.mode() == BudgetMode.DYNAMIC);
 
-        UiUtil.showValidated(new MaterialAlertDialogBuilder(this)
+        UiUtil.showValidated(new QfDialog(this)
                 .setTitle(item.name())
                 .setView(form(quota, dynamic))
                 .setPositiveButton("Save", null)
@@ -430,7 +434,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void confirmDeleteItem(BudgetItem item) {
-        new MaterialAlertDialogBuilder(this)
+        new QfDialog(this)
                 .setTitle("Delete " + item.name() + "?")
                 .setMessage("This also deletes all payments recorded under it.")
                 .setPositiveButton("Delete", (d, w) -> runThenReload(() -> repo.deleteItem(item.id())))
@@ -439,7 +443,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void confirmDeleteExpense(ExpenseEntity e, String itemName) {
-        new MaterialAlertDialogBuilder(this)
+        new QfDialog(this)
                 .setTitle("Delete payment?")
                 .setMessage(UiUtil.money(e.amountInr) + " · " + itemName + " · " + e.date)
                 .setPositiveButton("Delete", (d, w) -> runThenReload(() -> repo.deleteExpense(e.id)))
@@ -459,7 +463,7 @@ public class MainActivity extends AppCompatActivity {
             dateButton.setText(date[0].toString());
         }, date[0].getYear(), date[0].getMonthValue() - 1, date[0].getDayOfMonth()).show());
 
-        UiUtil.showValidated(new MaterialAlertDialogBuilder(this)
+        UiUtil.showValidated(new QfDialog(this)
                 .setTitle("Edit payment")
                 .setView(form(amount, note, dateButton))
                 .setPositiveButton("Save", null)
@@ -483,7 +487,7 @@ public class MainActivity extends AppCompatActivity {
         }
         EditText field = UiUtil.decimalField(this, "Income (₹) *", current.incomeInr().toPlainString());
         YearMonth month = YearMonth.now();
-        UiUtil.showValidated(new MaterialAlertDialogBuilder(this)
+        UiUtil.showValidated(new QfDialog(this)
                 .setTitle("Income for " + month.getMonth().getDisplayName(
                         java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " " + month.getYear())
                 .setMessage("Next months keep this income until you change it.")

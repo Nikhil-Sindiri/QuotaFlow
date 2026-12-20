@@ -77,6 +77,17 @@ public class BudgetRepository {
         }
     }
 
+    /** Date of the earliest recorded payment, or {@code fallback} when there are none. */
+    public LocalDate earliestDate(LocalDate fallback) {
+        LocalDate earliest = fallback;
+        for (ExpenseEntity e : db.expenseDao().getAll()) {
+            if (e.date.isBefore(earliest)) {
+                earliest = e.date;
+            }
+        }
+        return earliest;
+    }
+
     /** Earliest month with a recorded payment, or {@code fallback} when there are none. */
     public YearMonth earliestMonth(YearMonth fallback) {
         YearMonth earliest = fallback;

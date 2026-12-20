@@ -163,24 +163,28 @@ public class StatsActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = UiUtil.dp(this, 12);
         card.setLayoutParams(lp);
-        card.setRadius(UiUtil.dp(this, 20));
+        card.setRadius(UiUtil.dp(this, 24));
         card.setCardElevation(0);
         if (highlighted) {
             card.setCardBackgroundColor(MaterialColors.getColor(card,
                     com.google.android.material.R.attr.colorPrimaryContainer));
         } else {
-            card.setStrokeWidth(UiUtil.dp(this, 1));
-            card.setStrokeColor(MaterialColors.getColor(card,
-                    com.google.android.material.R.attr.colorOutlineVariant));
             card.setCardBackgroundColor(MaterialColors.getColor(card,
-                    com.google.android.material.R.attr.colorSurface));
+                    com.google.android.material.R.attr.colorSurfaceContainerLow));
         }
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
         int pad = UiUtil.dp(this, 16);
         inner.setPadding(pad, pad, pad, pad);
         card.addView(inner);
+        card.setAlpha(0f);
+        card.animate().alpha(1f).setStartDelay(content.getChildCount() * 70L).setDuration(220).start();
         content.addView(card);
+        card.post(() -> {
+            card.setTranslationY(UiUtil.dp(this, 24));
+            Springs.spring(card, androidx.dynamicanimation.animation.DynamicAnimation.TRANSLATION_Y, 0f, 0.75f,
+                    androidx.dynamicanimation.animation.SpringForce.STIFFNESS_LOW).start();
+        });
         return inner;
     }
 

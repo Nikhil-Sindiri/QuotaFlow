@@ -1,9 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <style name="ShapeAppearance.QF.Medium" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <style name="ShapeAppearance.QF.Large" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">28dp</item>
+    </style>
+
+    <style name="QfDialogAnimation">
+        <item name="android:windowEnterAnimation">@android:anim/fade_in</item>
+        <item name="android:windowExitAnimation">@android:anim/fade_out</item>
+    </style>
+
+    <style name="ThemeOverlay.QF.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowAnimationStyle">@style/QfDialogAnimation</item>
+    </style>
+
     <style name="Theme.QuotaFlow" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">#00796B</item>
+        <item name="colorPrimary">#E5604F</item>
         <item name="colorOnPrimary">#FFFFFF</item>
-        <item name="colorPrimaryContainer">#B2DFDB</item>
-        <item name="colorOnPrimaryContainer">#00201C</item>
+        <item name="colorPrimaryContainer">#FFD9CF</item>
+        <item name="colorOnPrimaryContainer">#4A1409</item>
+        <item name="colorSecondary">#8A5A4A</item>
+        <item name="colorSecondaryContainer">#FFE3D8</item>
+        <item name="colorOnSecondaryContainer">#3A2218</item>
+        <item name="colorTertiary">#4F8F66</item>
+        <item name="colorError">#B3263E</item>
+        <item name="android:colorBackground">#FFF8F3</item>
+        <item name="colorSurface">#FFF8F3</item>
+        <item name="colorOnSurface">#2B1B16</item>
+        <item name="colorSurfaceVariant">#F5DDD3</item>
+        <item name="colorOnSurfaceVariant">#6B5750</item>
+        <item name="colorSurfaceContainerLowest">#FFFFFF</item>
+        <item name="colorSurfaceContainerLow">#FFF1EA</item>
+        <item name="colorSurfaceContainer">#FBEBE2</item>
+        <item name="colorSurfaceContainerHigh">#F7E3D8</item>
+        <item name="colorSurfaceContainerHighest">#F1D9CD</item>
+        <item name="colorOutline">#A08A82</item>
+        <item name="colorOutlineVariant">#E8D3C9</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.QF.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.QF.Large</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.QF.Dialog</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
     </style>
 </resources>

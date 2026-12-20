@@ -52,8 +52,8 @@ class WeeklyChartView extends View {
     }
 
     private static final int[] PALETTE = {
-            0xFF2E7D32, 0xFF1565C0, 0xFFEF6C00, 0xFF6A1B9A, 0xFF00838F, 0xFFC2185B,
-            0xFF5D4037, 0xFF9E9D24, 0xFF3949AB, 0xFFD84315, 0xFF00796B, 0xFF7B1FA2};
+            0xFFE5604F, 0xFF5E9B73, 0xFFE0A03A, 0xFF7C8FD6, 0xFFB67CC9, 0xFF4FA8A8,
+            0xFFD9778F, 0xFF9A8F4E, 0xFF6BA3D6, 0xFFC98A5E, 0xFF84B26A, 0xFF9B8579};
 
     /** Distinct colours by sorted item id, so no two items in the chart share one (up to 12 items). */
     static java.util.Map<String, Integer> assignColors(java.util.Collection<String> itemIds) {
