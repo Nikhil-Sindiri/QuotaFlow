@@ -144,7 +144,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
-        MorphSheet.trackTouch(ev);
+        MorphSheet.trackTouch(getWindow().getDecorView(), ev);
         return super.dispatchTouchEvent(ev);
     }
 

@@ -70,9 +70,10 @@ class MorphSheet extends FrameLayout {
     private final RectF from = new RectF();
     private final RectF rect = new RectF();
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int fromColor;
+    private int fromColor;
     private final int toColor;
-    private final float fromRadius;
+    private float fromRadius;
+    private boolean tileOrigin;
     private final float toRadius;
     private final OnBackPressedCallback back;
     private float progress;
@@ -81,13 +82,44 @@ class MorphSheet extends FrameLayout {
 
     private static float lastX = -1;
     private static float lastY = -1;
+    private static final RectF lastTarget = new RectF();
+    private static boolean hasTarget;
 
-    /** Remembers where the user last touched so dialogs can grow out of that spot. */
-    static void trackTouch(MotionEvent e) {
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            lastX = e.getRawX();
-            lastY = e.getRawY();
+    /** Remembers what the user last touched so dialogs can grow out of it and shrink back into it. */
+    static void trackTouch(View root, MotionEvent e) {
+        if (e.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            return;
         }
+        lastX = e.getRawX();
+        lastY = e.getRawY();
+        View hit = clickableAt(root, lastX, lastY);
+        hasTarget = hit != null && hit.getHeight() < root.getHeight() * 0.5f;
+        if (hasTarget) {
+            int[] at = new int[2];
+            hit.getLocationOnScreen(at);
+            lastTarget.set(at[0], at[1], at[0] + hit.getWidth(), at[1] + hit.getHeight());
+        }
+    }
+
+    private static View clickableAt(View v, float x, float y) {
+        if (v.getVisibility() != View.VISIBLE) {
+            return null;
+        }
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        if (x < at[0] || x > at[0] + v.getWidth() || y < at[1] || y > at[1] + v.getHeight()) {
+            return null;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                View inner = clickableAt(g.getChildAt(i), x, y);
+                if (inner != null) {
+                    return inner;
+                }
+            }
+        }
+        return v.isClickable() ? v : null;
     }
 
     static MorphSheet show(QfDialog spec, View origin) {
@@ -291,6 +323,12 @@ class MorphSheet extends FrameLayout {
             origin.getLocationInWindow(o);
             from.set(o[0] - h[0], o[1] - h[1], o[0] - h[0] + origin.getWidth(), o[1] - h[1] + origin.getHeight());
             origin.setAlpha(0f);
+        } else if (hasTarget) {
+            from.set(lastTarget.left - h[0], lastTarget.top - h[1] - 0f, lastTarget.right - h[0],
+                    lastTarget.bottom - h[1]);
+            tileOrigin = true;
+            fromRadius = Math.min(from.height() / 2f, UiUtil.dp(getContext(), 24));
+            fromColor = toColor;
         } else {
             float r = UiUtil.dp(getContext(), 24);
             float x = (lastX < 0 ? getResources().getDisplayMetrics().widthPixels / 2f : lastX) - h[0];
@@ -354,7 +392,11 @@ class MorphSheet extends FrameLayout {
         float t = from.top + (rect.top - from.top) * p;
         float r = from.right + (rect.right - from.right) * p;
         float b = from.bottom + (rect.bottom - from.bottom) * p;
-        paint.setColor((Integer) COLORS.evaluate(Math.min(1f, clamped * 1.6f), fromColor, toColor));
+        int color = (Integer) COLORS.evaluate(Math.min(1f, clamped * 1.6f), fromColor, toColor);
+        paint.setColor(color);
+        if (tileOrigin) {
+            paint.setAlpha((int) (255 * Math.min(1f, clamped * 3f)));
+        }
         float radius = Math.max(0f, fromRadius + (toRadius - fromRadius) * p);
         canvas.drawRoundRect(l, t, r, b, radius, radius, paint);
         super.dispatchDraw(canvas);
